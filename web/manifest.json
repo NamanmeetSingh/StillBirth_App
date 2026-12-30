@@ -1,12 +1,12 @@
 {
-    "name": "my_flutter_app",
-    "short_name": "my_flutter_app",
+    "name": "Antenatal Watch",
+    "short_name": "Antenatal",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#F5F8F8",
+    "theme_color": "#0E7C7B",
+    "description": "Antenatal visit records with stillbirth warning signs and risk factors, for doctors.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {
