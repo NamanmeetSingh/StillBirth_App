@@ -200,6 +200,6 @@ The files are public and de-identified, for statistical use only, with no attemp
 
 - Smoking is yes or no: a count above zero before pregnancy, or in the 1st or 2nd trimester. On task B, M1 counts either.
 - Months since last birth recorded as "no earlier live birth" (888), with a living child, count as missing.
-- M2's smooth curves are restricted cubic splines with fixed knots, listed in the code. M3 adds the product of every pair of inputs to M2's terms.
+- M2's smooth curves are restricted cubic splines with fixed knots, listed in the code. M3 adds to M2's terms the product of every pair of inputs that can occur together.
 - M3's and M4's 30 settings are compared on the first seed. The chosen one is then trained with all five.
 - M5, marked optional, is not trained.

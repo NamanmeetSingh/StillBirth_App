@@ -15,6 +15,7 @@ import argparse
 import hashlib
 import json
 import time
+import warnings
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from itertools import combinations
@@ -25,7 +26,8 @@ import numpy as np
 import scipy
 import sklearn
 from scipy.special import expit, logit
-from sklearn.linear_model import LogisticRegression
+from sklearn.exceptions import ConvergenceWarning
+from sklearn.linear_model import LogisticRegression, enet_path
 from sklearn.metrics import average_precision_score, log_loss, roc_auc_score
 
 TRAIN_YEARS = range(2018, 2023)
@@ -174,8 +176,10 @@ def pairs(x, task):
         "interval": (np.log(np.maximum(x["interval"], 1)) - np.log(36)) * has,
         **{name: x[name] for name in YES_NO[task]},
     }
-    products = [single[a] * single[b] for a, b in combinations(single, 2)
-                if not (a == "none" and b in ("priorlive", "interval"))]  # always zero
+    # Always zero: no living child rules out its count and interval, and the
+    # certificate records one kind of diabetes or the other.
+    never = {("none", "priorlive"), ("none", "interval"), ("pdiab", "gdiab")}
+    products = [single[a] * single[b] for a, b in combinations(single, 2) if (a, b) not in never]
     return np.column_stack([curves(x, task), *products])
 
 
@@ -209,21 +213,17 @@ def standardised(x, task):
 def elastic_net(X, y, lam, alpha, start=None, chunk=100_000):
     """Mean log loss + lam * (alpha * |b|_1 + (1 - alpha) / 2 * |b|^2), intercept free.
 
-    Newton steps, each solved by coordinate descent on the Gram matrix, as
-    glmnet does. scikit-learn's solver for this is far too slow at this size.
+    Newton steps, each handed to scikit-learn's compiled coordinate descent as a
+    small least squares problem. Its logistic solver for this is far too slow here.
     """
     # ponytail: a dense Gram matrix, fine up to a few hundred terms.
-    p = X.shape[1] + 1
-    beta = np.zeros(p) if start is None else start.copy()
-    if start is None:
-        beta[0] = logit(y.mean())
-    l1 = np.r_[0, np.full(p - 1, lam * alpha)]
-    l2 = np.r_[0, np.full(p - 1, lam * (1 - alpha))]
+    p = X.shape[1]
+    beta = np.r_[logit(y.mean()), np.zeros(p)] if start is None else start.copy()
     previous, last = np.inf, beta
-    for _ in range(100):
-        gram, gradient, loss = np.zeros((p, p)), np.zeros(p), 0.0
+    for _ in range(50):
+        gram, gradient, loss = np.zeros((p + 1, p + 1)), np.zeros(p + 1), 0.0
         for i in range(0, len(y), chunk):
-            A = np.ones((len(y[i:i + chunk]), p))
+            A = np.ones((len(y[i:i + chunk]), p + 1))
             A[:, 1:] = X[i:i + chunk]
             eta = A @ beta
             mu = expit(eta)
@@ -232,27 +232,30 @@ def elastic_net(X, y, lam, alpha, start=None, chunk=100_000):
             A *= np.sqrt(mu * (1 - mu))[:, None]
             gram += A.T @ A
         gram, gradient = gram / len(y), gradient / len(y)
-        objective = loss / len(y) + l1 @ np.abs(beta) + l2 @ beta ** 2 / 2
+        objective = loss / len(y) + lam * (
+            alpha * np.abs(beta[1:]).sum() + (1 - alpha) * (beta[1:] ** 2).sum() / 2)
         if objective > previous + 1e-10:  # overshot: go half way back
             beta = (beta + last) / 2
             continue
-        if previous - objective < 1e-9:
-            break
+        # Done only when the optimality conditions hold.
+        slope = lam * (1 - alpha) * beta[1:] - gradient[1:]
+        miss = np.where(beta[1:] != 0, np.abs(slope + lam * alpha * np.sign(beta[1:])),
+                        np.maximum(np.abs(slope) - lam * alpha, 0))
+        if max(miss.max(), abs(gradient[0])) < 1e-8:
+            return beta
         previous, last = objective, beta
-        beta = beta.copy()
-        for _ in range(500):
-            biggest = 0.0
-            for j in range(p):
-                z = gradient[j] + gram[j, j] * beta[j]
-                value = np.sign(z) * max(abs(z) - l1[j], 0) / (gram[j, j] + l2[j])
-                step = value - beta[j]
-                if step:
-                    gradient -= gram[:, j] * step
-                    beta[j] = value
-                    biggest = max(biggest, abs(step))
-            if biggest < 1e-6:
-                break
-    return beta
+        # This step minimises b'Hb/2 - c'b + penalty. Solve the intercept out,
+        # then write the rest as least squares with R'R = H.
+        c = gram @ beta + gradient
+        H = gram[1:, 1:] - np.outer(gram[1:, 0], gram[0, 1:]) / gram[0, 0]
+        R = np.linalg.cholesky(H + 1e-9 * np.eye(p)).T
+        target = np.linalg.solve(R.T, c[1:] - gram[1:, 0] * c[0] / gram[0, 0])
+        with warnings.catch_warnings():  # an inexact early step is fine: see the test above
+            warnings.simplefilter("ignore", ConvergenceWarning)
+            rest = enet_path(R * np.sqrt(p), target * np.sqrt(p), l1_ratio=alpha, alphas=[lam],
+                             coef_init=beta[1:].copy(), tol=1e-12, max_iter=100_000)[1][:, 0]
+        beta = np.r_[(c[0] - gram[0, 1:] @ rest) / gram[0, 0], rest]
+    raise RuntimeError("elastic net did not converge")
 
 
 def logistic(X, y):
@@ -367,6 +370,21 @@ def run_task(task, data, table, seeds=SEEDS, settings=SETTINGS):
     return {"chosen": chosen, "seeds": runs}
 
 
+def by_year(data, table):
+    """How M1's count relates to stillbirth in each year that may be read."""
+    rows = []
+    for year in (*TRAIN_YEARS, TUNE_YEAR):
+        x, y = draw(data, [year], 1.0, table, 0)
+        born = y == 0
+        rows.append({
+            "year": year, "per_factor": float(np.exp(logistic(count(x, "A"), y)[1])),
+            **{name: float(100 * flag[born].mean()) for name, flag in (
+                ("age35", x["age"] >= 35), ("bmi25", x["bmi"] >= 25), ("smoked", x["smoked"] > 0),
+                ("phype", x["phype"] > 0), ("artec", x["artec"] > 0))},
+        })
+    return rows
+
+
 def table_text(header, rows):
     lines = ["| " + " | ".join(header) + " |", "|---" * len(header) + "|"]
     lines += ["| " + " | ".join(str(cell) for cell in row) + " |" for row in rows]
@@ -399,14 +417,19 @@ def report(frozen):
         def cell(model, key, digits, factor=1):
             return spread([factor * run["scores"][model][key] for run in runs], digits)
 
+        def slope(model):
+            if model == "M0":
+                return "-"
+            return spread([run[model]["recalibration"][1] for run in runs], 2)
+
         parts += [
             f"## Task {task}: {title}\n",
             table_text(
                 ["Model", "AUROC", "Precision-recall area", "Deaths in top 10% (%)",
-                 "Deaths in top 5% (%)", "Log loss"],
+                 "Deaths in top 5% (%)", "Log loss", "Slope before refit"],
                 [[f"{model} {name}", cell(model, "auroc", 3), cell(model, "auprc", 4),
                   cell(model, "caught_10", 1, 100), cell(model, "caught_5", 1, 100),
-                  cell(model, "log_loss", 5)] for model, name in MODELS.items()]),
+                  cell(model, "log_loss", 5), slope(model)] for model, name in MODELS.items()]),
         ]
 
     def gain(task, better, worse):
@@ -432,6 +455,16 @@ def report(frozen):
         table_text(["Input", "Task A", "Task B"],
                    [[name, f"{ratios['A'][name]:.2f}" if name in ratios["A"] else "-",
                      f"{ratios['B'][name]:.2f}"] for name in YES_NO["B"]]),
+        "## The count of risk factors, year by year\n",
+        "The odds ratio for each further factor on task A, and how common some factors were "
+        "among live births. A slope before refit under 1 means a model fitted on earlier years "
+        "had to be shrunk for 2023.\n",
+        table_text(["Year", "Odds ratio per factor", "Age 35+ (%)", "BMI 25+ (%)", "Smoked (%)",
+                    "Long-term high blood pressure (%)", "IVF or similar (%)"],
+                   [[row["year"], f"{row['per_factor']:.2f}",
+                     *(f"{row[name]:.1f}" for name in
+                       ("age35", "bmi25", "smoked", "phype", "artec"))]
+                    for row in frozen["by_year"]]),
         "## Chosen settings\n",
         table_text(["Model", "Task A", "Task B"],
                    [[model, *(", ".join(f"{key} {value:.3g}" for key, value in
@@ -453,6 +486,7 @@ def main(data):
         "knots": KNOTS,
         "versions": {m.__name__: m.__version__ for m in (np, scipy, sklearn, lgb)},
         "tasks": tasks,
+        "by_year": by_year(data, table),
     }
     root = Path(__file__).parent.parent
     (root / "research" / "frozen_models.json").write_text(
