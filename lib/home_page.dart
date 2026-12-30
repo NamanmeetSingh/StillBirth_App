@@ -10,7 +10,7 @@ class _HomePageState extends State<HomePage> {
 
   static List<Widget> _pages = <Widget>[
     DashboardPage(),
-    Text('Settings Page Content'),
+    Center(child: Text('Settings Page Content')),
   ];
 
   void _onItemTapped(int index) {
@@ -22,7 +22,7 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: _pages.elementAt(_selectedIndex),
+      body: SafeArea(child: _pages.elementAt(_selectedIndex)),
       bottomNavigationBar: BottomNavigationBar(
         items: const <BottomNavigationBarItem>[
           BottomNavigationBarItem(
@@ -52,12 +52,16 @@ class _HomePageState extends State<HomePage> {
 class DashboardPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return SingleChildScrollView(
+      // Lets the last row scroll clear of the floating button.
+      padding: const EdgeInsets.only(bottom: 88.0),
       child: Column(
         children: <Widget>[
           Container(
+            width: double.infinity,
             padding: EdgeInsets.all(16.0),
-            color: Colors.blueGrey[50],
+            color: colors.surfaceContainerHighest,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -68,45 +72,51 @@ class DashboardPage extends StatelessWidget {
                 SizedBox(height: 8.0),
                 Text(
                   'Specialties: Obstetrics, Gynecology',
-                  style: TextStyle(fontSize: 16, color: Colors.grey[700]),
+                  style: TextStyle(fontSize: 16, color: colors.onSurfaceVariant),
                 ),
               ],
             ),
           ),
           SizedBox(height: 16.0),
-          GridView.count(
-            shrinkWrap: true,
-            physics: NeverScrollableScrollPhysics(),
-            crossAxisCount: 2,
-            childAspectRatio: 1.5,
-            children: <Widget>[
-              _buildDashboardCard(
-                context,
-                Icons.list_alt,
-                'Patient List',
-                'View all patients under your care.',
-              ),
-              _buildDashboardCard(
-                context,
-                Icons.calendar_today,
-                'Appointments',
-                'Manage and view your appointments.',
-              ),
-              _buildDashboardCard(
-                context,
-                Icons.message,
-                'Messages',
-                'Check your messages and notifications.',
-              ),
-              _buildDashboardCard(
-                context,
-                Icons.analytics,
-                'Reports',
-                'Generate and view reports.',
-              ),
-            ],
+          _buildCardRow(
+            _buildDashboardCard(
+              context,
+              Icons.list_alt,
+              'Patient List',
+              'View all patients under your care.',
+            ),
+            _buildDashboardCard(
+              context,
+              Icons.calendar_today,
+              'Appointments',
+              'Manage and view your appointments.',
+            ),
+          ),
+          _buildCardRow(
+            _buildDashboardCard(
+              context,
+              Icons.message,
+              'Messages',
+              'Check your messages and notifications.',
+            ),
+            _buildDashboardCard(
+              context,
+              Icons.analytics,
+              'Reports',
+              'Generate and view reports.',
+            ),
           ),
         ],
+      ),
+    );
+  }
+
+  // Cards are as tall as their text needs, and both in a row match.
+  Widget _buildCardRow(Widget left, Widget right) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[Expanded(child: left), Expanded(child: right)],
       ),
     );
   }
@@ -123,13 +133,20 @@ class DashboardPage extends StatelessWidget {
         child: Padding(
           padding: EdgeInsets.all(16.0),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Icon(icon, size: 40.0, color: Colors.blueGrey),
               SizedBox(height: 12.0),
-              Text(title, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              Text(
+                title,
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                textAlign: TextAlign.center,
+              ),
               SizedBox(height: 8.0),
-              Text(subtitle, style: TextStyle(fontSize: 14, color: Colors.grey[600])),
+              Text(
+                subtitle,
+                style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                textAlign: TextAlign.center,
+              ),
             ],
           ),
         ),
