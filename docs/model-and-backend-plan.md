@@ -43,9 +43,9 @@ Expect an AUC of roughly **0.6 to 0.7** from the model below. Stillbirth after 2
 
 **Question:** for a woman with one baby, alive at 28 weeks, how likely is stillbirth after that, compared with average?
 
-Using only pregnancies that reached 28 weeks means diabetes and blood pressure screening has mostly happened for everyone, and matches the 28-week definition used for international comparison.
+Using only pregnancies that reached 28 weeks matches the 28-week definition used for international comparison. The files do not date diagnoses, so gestational diabetes and hypertension may have been found after 28 weeks: see the [file comparison](data-comparison.md).
 
-**Inputs:** age, height, pre-pregnancy BMI, smoking (before pregnancy and first two trimesters), previous live births, previous child deaths, time since last birth, previous caesarean, pre-existing diabetes, gestational diabetes, chronic hypertension, gestational hypertension or pre-eclampsia, infertility treatment.
+**Inputs:** age, height, pre-pregnancy BMI, smoking (before pregnancy and first two trimesters), previous live births still living, time since last birth, previous caesarean, pre-existing diabetes, gestational diabetes, chronic hypertension, gestational hypertension or pre-eclampsia, infertility treatment.
 
 **Never used as inputs:**
 
@@ -124,7 +124,7 @@ Steps 1 and 2 are useful without any model.
 
 ## Not checked
 
-- That every input above is coded the same way in the US birth file as in the fetal death file.
+- What the US records themselves contain. Only the [user guides have been compared](data-comparison.md).
 - The PCPNDT and ICMR points come from general knowledge, not from re-reading the texts.
 - Whether Indian law gives health data any special treatment beyond the DPDP Act.
 - How to get the Stillbirth Collaborative Research Network or Global Network records.
