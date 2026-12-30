@@ -162,8 +162,11 @@ class _AuthPageState extends State<AuthPage> {
         if (mounted && response.session == null) {
           setState(() {
             _creating = false;
+            // Supabase answers the same way for an existing account and sends
+            // nothing, so say so without revealing which case this is.
             _notice = 'Check your email and open the confirmation link, then '
-                'sign in here.';
+                'sign in here. No email is sent if you already have an '
+                'account: just sign in.';
           });
         }
       } else {
