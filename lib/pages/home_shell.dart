@@ -85,43 +85,52 @@ class _HomeShellState extends State<HomeShell> {
     );
 
     final wide = MediaQuery.sizeOf(context).width >= 800;
-    if (!wide) {
-      return Scaffold(
-        body: body,
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _tab,
-          onDestinationSelected: _open,
-          destinations: [
-            for (final (icon, selected, label) in _destinations)
-              NavigationDestination(
-                  icon: Icon(icon), selectedIcon: Icon(selected), label: label),
-          ],
-        ),
-      );
-    }
-
-    return Scaffold(
-      body: Row(
-        children: [
-          SafeArea(
-            child: NavigationRail(
+    final scaffold = !wide
+        ? Scaffold(
+            body: body,
+            bottomNavigationBar: NavigationBar(
               selectedIndex: _tab,
               onDestinationSelected: _open,
-              labelType: NavigationRailLabelType.all,
-              scrollable: true,
               destinations: [
                 for (final (icon, selected, label) in _destinations)
-                  NavigationRailDestination(
+                  NavigationDestination(
                       icon: Icon(icon),
                       selectedIcon: Icon(selected),
-                      label: Text(label)),
+                      label: label),
               ],
             ),
-          ),
-          const VerticalDivider(width: 1),
-          Expanded(child: body),
-        ],
-      ),
+          )
+        : Scaffold(
+            body: Row(
+              children: [
+                SafeArea(
+                  child: NavigationRail(
+                    selectedIndex: _tab,
+                    onDestinationSelected: _open,
+                    labelType: NavigationRailLabelType.all,
+                    scrollable: true,
+                    destinations: [
+                      for (final (icon, selected, label) in _destinations)
+                        NavigationRailDestination(
+                            icon: Icon(icon),
+                            selectedIcon: Icon(selected),
+                            label: Text(label)),
+                    ],
+                  ),
+                ),
+                const VerticalDivider(width: 1),
+                Expanded(child: body),
+              ],
+            ),
+          );
+
+    // Android's Back returns to Home first, and leaves the app only from there.
+    return PopScope(
+      canPop: _tab == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _open(0);
+      },
+      child: scaffold,
     );
   }
 }

@@ -71,6 +71,17 @@ Future<void> fillPatient(WidgetTester tester,
 }
 
 void main() {
+  testWidgets('Back on another tab returns to Home', (tester) async {
+    usePhone(tester);
+    await openDemo(tester);
+    await goTo(tester, 'Patients');
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dr. Meera Menon'), findsOneWidget);
+  });
+
   testWidgets('welcome screen is centred on a wide window', (tester) async {
     useWindow(tester);
     await start(tester);

@@ -71,6 +71,8 @@ class _DateField extends StatelessWidget {
         key: Key(label),
         borderRadius: BorderRadius.circular(12),
         onTap: () async {
+          // Or the keyboard comes back over the form when the picker closes.
+          FocusManager.instance.primaryFocus?.unfocus();
           final today = dateOnly(DateTime.now());
           var initial = value ?? today;
           if (initial.isBefore(first)) initial = first;
@@ -253,6 +255,8 @@ class _PatientFormState extends State<PatientForm> {
           maxLength: 40,
           validator: (v) => _required(v, 'Enter a patient code'),
         ),
+        // Without this, Age's floating label lands on the help text above.
+        _gap,
         _numberField('Age (years)', _age, 10, 60),
         _gap,
         _numberField('Height (cm)', _height, 100, 220),
@@ -498,6 +502,7 @@ class _AppointmentFormState extends State<AppointmentForm> {
         InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: () async {
+            FocusManager.instance.primaryFocus?.unfocus();
             final picked =
                 await showTimePicker(context: context, initialTime: _time);
             if (picked != null) setState(() => _time = picked);
@@ -505,7 +510,8 @@ class _AppointmentFormState extends State<AppointmentForm> {
           child: InputDecorator(
             decoration: const InputDecoration(
                 labelText: 'Time', suffixIcon: Icon(Icons.schedule)),
-            child: Text(_time.format(context)),
+            child: Text(
+                formatTime(DateTime(0, 1, 1, _time.hour, _time.minute))),
           ),
         ),
         _gap,
