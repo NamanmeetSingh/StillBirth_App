@@ -8,7 +8,7 @@ For an app where doctors enter patient data. Written 30 December 2026.
 
 1. **"Detection" is not something this app can do.** Stillbirth is diagnosed by ultrasound. The app can prompt urgent assessment when a warning sign is entered, using fixed rules.
 2. **"Prediction" from form data is weak.** Show established risk factors first. Add a model only as a clearly labelled research estimate.
-3. **One model to start:** logistic regression, at the 28-week visit, trained on US birth and fetal death records, computed on the phone.
+3. **One model in the app:** logistic regression on first-visit information, trained on US birth and fetal death records, computed on the phone. The [benchmark protocol](benchmark-protocol.md) compares it with others.
 4. **Backend:** Supabase (sign-in and database with per-doctor access). No server code of our own.
 5. **No real patient data** until ethics approval, consent and regulatory advice are in place.
 
@@ -23,7 +23,7 @@ For an app where doctors enter patient data. Written 30 December 2026.
 | [Iran registry, 2021](https://doi.org/10.1186/s12884-021-03658-z) | About 90% accuracy. The top inputs were gestational age and fetal height. | Inputs recorded at delivery leak the answer. |
 | [Meta-analysis, 2026](https://doi.org/10.1016/j.eclinm.2026.104138) | Median AUC 0.75 for stillbirth; almost all studies at high risk of bias. | Treat high headline numbers with suspicion. |
 
-Expect an AUC of roughly **0.6 to 0.7** from the model below. Stillbirth after 28 weeks is rare: at a 0.3% risk, a model that flags 10% of women and catches 30% of stillbirths is wrong for more than 99 of every 100 women it flags.
+Expect an AUC of roughly **0.6 to 0.7** from this model. Stillbirth after 28 weeks is rare: at a 0.3% risk, a model that flags 10% of women and catches 30% of stillbirths is wrong for more than 99 of every 100 women it flags.
 
 ## Data
 
@@ -41,28 +41,7 @@ Expect an AUC of roughly **0.6 to 0.7** from the model below. Stillbirth after 2
 
 ## Model
 
-**Question:** for a woman with one baby, alive at 28 weeks, how likely is stillbirth after that, compared with average?
-
-Using only pregnancies that reached 28 weeks matches the 28-week definition used for international comparison. The files do not date diagnoses, so gestational diabetes and hypertension may have been found after 28 weeks: see the [file comparison](data-comparison.md).
-
-**Inputs:** age, height, pre-pregnancy BMI, smoking (before pregnancy and first two trimesters), previous live births still living, time since last birth, previous caesarean, pre-existing diabetes, gestational diabetes, chronic hypertension, gestational hypertension or pre-eclampsia, infertility treatment.
-
-**Never used as inputs:**
-
-- Anything known only at or after delivery: gestational age at delivery, birth weight, delivery method, presentation, autopsy, cause of death.
-- Missing-value markers.
-- Fetal sex. Disclosing it before birth is illegal in India (PCPNDT Act).
-- Race, ethnicity, education and month care began, which do not carry over to India. Race and ethnicity are used only to check fairness.
-
-**Training:**
-
-- Train on 2018 to 2022, tune on 2023, test once on 2024.
-- Keep every stillbirth and a random 5% of live births, then add ln(0.05) to the intercept.
-- Fill missing values without flagging them; also report results on complete records only.
-- Run on Google Colab: each year of birth records is several GB unzipped.
-- Try gradient-boosted trees only to see how much logistic regression leaves behind.
-
-**Ship it only if**, on 2024, it beats a plain count of risk factors (AUC at least 0.02 higher) and its calibration slope is 0.9 to 1.1. Also report sensitivity and positive predictive value at a 10% flag rate, and results by age, BMI and ethnicity. If it fails, ship the rules alone.
+The question, inputs, years, comparisons and pass mark are set in the [benchmark protocol](benchmark-protocol.md). In the app, the model is logistic regression on first-visit information.
 
 **What the doctor sees:** risk relative to average ("about 2 times"), and which inputs raised it. No absolute percentage: it would be a US figure, and [UN estimates for South Asia](https://data.unicef.org/topic/child-survival/stillbirths/) are several times the US rate. A low estimate never hides a warning sign or risk factor. Always labelled "research estimate, not validated in India, not for clinical decisions".
 
@@ -112,7 +91,7 @@ This is research notes, not legal advice.
 |---|---|---|
 | 1. Sign-in, patients and visits saved (made-up data only) | A visit is still there after restart; a second doctor cannot see it | Built; the second-doctor check passed |
 | 2. Warning signs and risk factors | A clinician has signed off the list; each rule has a test | Built and tested; not signed off |
-| 3. Research model | It passes the ship test above; Dart matches Python | Not started |
+| 3. Research model | It passes the pass mark in the protocol; Dart matches Python | Not started |
 | 4. Before any real patient | Ethics approval, consent, DPDP duties, regulatory advice and test licence, checked against local records | Not started |
 
 Steps 1 and 2 are useful without any model.

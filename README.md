@@ -92,11 +92,11 @@ flutter test tool/screenshots_test.dart --update-goldens
 | `lib/data.dart` | Demo (in memory) and Supabase storage |
 | `lib/pages/` | Screens and forms |
 | `supabase/migrations/` | Database tables and access rules |
-| `docs/` | [Model and backend plan](docs/model-and-backend-plan.md), screenshots |
+| `docs/` | [Model and backend plan](docs/model-and-backend-plan.md), [benchmark protocol](docs/benchmark-protocol.md), [data file comparison](docs/data-comparison.md), screenshots |
 
 ## Not done
 
-- No prediction model. See the plan for why, and what one could honestly do.
+- No prediction model yet. The [benchmark protocol](docs/benchmark-protocol.md) sets out how one will be built and tested.
 - No password reset in the app.
 - Android and web only are tested. The iOS, macOS, Windows and Linux folders are unbuilt.
 - Android release builds are signed with the debug key and use the placeholder ID `com.example.my_flutter_app`. Both must change before publishing to a store.

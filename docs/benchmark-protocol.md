@@ -1,0 +1,180 @@
+# Stillbirth prediction benchmark: protocol
+
+Version 1.0, 31 December 2026. A draft, written before any record was downloaded. No clinician or statistician has reviewed it. Once frozen, every change is listed at the end.
+
+## Questions
+
+1. How well can birth-record information predict stillbirth at 28 weeks or later when nothing from delivery is used?
+2. How much do common analysis mistakes inflate that figure?
+3. Can others compare models on the same people, years and scores?
+
+Not covered: clinical use, diagnosing stillbirth, or any claim about India.
+
+## Data
+
+US NCHS public-use birth and fetal death files, 2018 to 2024. Fields and known faults are in the [file comparison](data-comparison.md). Each user downloads the files from CDC; none are stored here. Processing needs Google Colab or similar.
+
+## Who is included
+
+The same rules for both files, in this order, reporting how many records each removes by year and file:
+
+1. Mother resident in the US (`RESTATUS` is not 4).
+2. One baby (`DPLURAL` = 1).
+3. 28 weeks or more by obstetric estimate (`OEGest_Comb`). Unknown gestation is dropped.
+
+**Outcome:** 1 for a record from the fetal death file, 0 from the birth file. Induced terminations are not in the fetal death file. Gestation is recorded at delivery, so a death just before 28 weeks and delivered after it is counted. Congenital anomalies are not excluded, because only the birth file records them in their own fields.
+
+## Two tasks
+
+Same people and outcome. Only the inputs differ.
+
+| Input | Field (birth / fetal death) | A: first visit | B: whole pregnancy |
+|---|---|---|---|
+| Age | `MAGER` | yes | yes |
+| Height | `M_Ht_In` | yes | yes |
+| BMI before pregnancy | `BMI` | yes | yes |
+| Smoked before pregnancy | `CIG_0` | yes | yes |
+| Previous live births still living | `PRIORLIVE` | yes | yes |
+| Months since last live birth | `ILLB_R` | yes | yes |
+| Previous caesarean | `RF_CESAR` | yes | yes |
+| Diabetes before pregnancy | `RF_PDIAB` / `RF_DIAB` | yes | yes |
+| Long-term high blood pressure | `RF_PHYPE` / `RF_PHYP` | yes | yes |
+| IVF or other assisted reproduction | `RF_ARTEC` | yes | yes |
+| Smoked in 1st or 2nd trimester | `CIG_1` `CIG_2` | | yes |
+| Gestational diabetes | `RF_GDIAB` / `RF_GEST` | | yes |
+| Gestational hypertension or pre-eclampsia | `RF_GHYPE` / `RF_GHYP` | | yes |
+
+Task A is a true forward prediction. Task B is not: its diagnoses have no date, so its score is always labelled "with undated diagnoses", never "at 28 weeks".
+
+**Never inputs:**
+
+- anything known at or after delivery: gestation, birth weight, delivery method, presentation, autopsy, cause or time of death;
+- eclampsia, which often arises around delivery;
+- previous child deaths and live birth order, which are wrong in some fetal death records;
+- markers saying a value was missing;
+- fetal sex, which may not lawfully be disclosed before birth in India;
+- race, ethnicity, education, WIC, marital status and start of prenatal care, which do not carry over. Race and ethnicity are used only to check fairness.
+
+## Preparing inputs
+
+1. Unknown codes and blanks become missing.
+2. Each missing value is replaced by one drawn at random from the known values of that input in the training years, deaths and births pooled, without using the outcome. Tuning and test years draw from the same training values. A drawn value, unlike an average, cannot be spotted by a model.
+3. Months since last birth is used only if there is at least one previous live birth still living, and is "none" otherwise. Without this, an interval with no living child would reveal a child death. With one baby, the codes 000 to 003 are impossible and count as missing.
+
+## Years
+
+| Use | Years | Records |
+|---|---|---|
+| Train | 2018 to 2022 | every fetal death and a random 5% of live births |
+| Tune and recalibrate | 2023 | all |
+| Test | 2024 | all, opened once, after every model is fixed |
+
+There is no shortage of events: 2024 alone had 9,274 fetal deaths at 28 weeks or more (twins included). The files have no personal identifiers, so a woman with pregnancies in two years cannot be linked.
+
+## Models
+
+| | Model | Why |
+|---|---|---|
+| M0 | The same risk for everyone | floor |
+| M1 | Count of the app's risk factors | what the app does today |
+| M2 | Logistic regression, smooth curves for numbers, no interactions | candidate for the app |
+| M3 | Elastic net with all pairwise interactions | do interactions matter? |
+| M4 | Gradient-boosted trees (LightGBM) | strongest usual method for tables |
+| M5 | Small neural network (optional) | |
+
+M1 counts: age 35 or over, BMI 25 or more, no previous live birth, smoking, diabetes, long-term high blood pressure and IVF, plus on task B gestational diabetes and gestational hypertension. A logistic regression turns the count into a risk.
+
+For all models:
+
+- no class weights and no synthetic oversampling;
+- M3 to M5 get 30 random settings each, chosen by log loss on 2023 after recalibration;
+- intercept and slope are refitted on 2023, which also undoes the 5% sampling;
+- training is repeated with five random seeds (which births are sampled, how blanks are filled) and the range reported.
+
+## Scores, on 2024
+
+**Primary: AUROC**, always shown with the calibration slope and the observed to expected ratio.
+
+Also:
+
+- calibration intercept and plot;
+- area under the precision-recall curve, beside the base rate;
+- share of stillbirths caught, and share of flags that are right, when the highest-risk 10% and 5% are flagged (ties broken at random);
+- scaled Brier score;
+- net benefit at risk thresholds from 0.2% to 1%.
+
+95% intervals come from 1,000 bootstrap resamples of 2024. Differences between models use the same resamples.
+
+**Subgroups:** age (under 20, 20 to 34, 35 to 39, 40 and over), BMI class, first birth or not, race and Hispanic origin. AUROC and observed to expected in each. A group with fewer than 100 deaths is reported as too small to judge.
+
+## Expected, stated in advance
+
+1. M2 beats M1 by at least 0.02 in AUROC.
+2. M4 beats M2 by less than 0.01.
+3. In the mistake study, delivery information inflates AUROC the most.
+
+Published work suggests an AUROC of roughly 0.6 to 0.7. Results are reported whether or not these hold.
+
+## Mistake study
+
+Run after the main results are fixed. Start from M2 and M4 on task B, add one mistake at a time, and report the change in AUROC and in the share of flags that are right.
+
+| | Mistake |
+|---|---|
+| L1 | "Unknown" kept as its own value |
+| L2 | Gestation at delivery as an input |
+| L3 | Birth weight as an input |
+| L4 | Delivery method as an input |
+| L5 | Previous child deaths as an input |
+| L6 | Random split of all years instead of a split by year |
+| L7 | Scoring on one stillbirth to three live births |
+| L8 | All of the above together |
+
+## Sensitivity analyses
+
+- Complete records only, so nothing is filled in.
+- Only stillbirths already dead at first assessment with no labour (`ESTOFD` = N), against all live births.
+- Training without 2020 and 2021.
+
+## Checks before any model
+
+On 2018 to 2023 only (2024 is only counted):
+
+- record counts match the guides;
+- unknown rates match the guides' tables, then are recomputed at 28 weeks or more;
+- interval codes, and previous caesarean without a living child, are compared by outcome to see whether the current delivery has leaked into history.
+
+If a check fails, the protocol is changed and the change logged before anything is fitted.
+
+## What goes into the app
+
+Chosen now, so that 2024 does not choose it: **M2 trained on task A**. It ships only if on 2024 it beats M1 by at least 0.02 in AUROC and its calibration slope is 0.9 to 1.1. Otherwise the app keeps the rules alone.
+
+Before it can run there, the app needs time since last birth, and needs "previous births" to mean live births still living.
+
+## Release
+
+Public code that rebuilds every table from the CDC files, fixed seeds, pinned package versions, a model card, a [TRIPOD+AI](https://doi.org/10.1136/bmj-2023-078378) checklist and a [PROBAST+AI](https://doi.org/10.1136/bmj-2024-082505) self-assessment.
+
+To add a model: train on 2018 to 2022, tune on 2023, score 2024 with the shared code and report every score above. Repeated use will wear out 2024 as a test, so 2025 becomes the next untouched year once its fetal death file is published.
+
+## Limits known in advance
+
+- US records only. Nothing here shows a model works in India.
+- No previous stillbirth, growth restriction or abruption.
+- Diagnoses are undated, and gestation is measured at delivery.
+- Smoking means cigarettes, not other tobacco.
+- Filling blanks does not remove every difference in record quality between deaths and births.
+
+## Use of the data
+
+The files are public and de-identified, for statistical use only, with no attempt to identify anyone. Before publishing, ask your institution whether it needs an ethics approval or exemption.
+
+## Still open
+
+- Where this will be published.
+- An obstetrician to review the inputs, and a statistician to review the scoring.
+
+## Changes
+
+None yet.
