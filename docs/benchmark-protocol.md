@@ -19,6 +19,7 @@ pip install -r research/requirements.txt
 python research/build_dataset.py --download
 python research/build_dataset.py
 python research/check_dataset.py
+python research/train_baselines.py
 ```
 
 Records are written to `~/stillbirth-data`, outside the repository. Some years also need `unzip`, which on Windows comes with Git.
@@ -194,3 +195,11 @@ The files are public and de-identified, for statistical use only, with no attemp
 - A previous child who died is recorded for 12.6% of fetal deaths against 1.1% of live births, in every year. The guides' warning names only some states and years. The field stays excluded as an input.
 - A previous caesarean with no living child appears for 0.56% of fetal deaths against 0.19% of live births. This is small and may be real history, so the input is unchanged.
 - Code validity was also checked in 2024, which only shows that the file was read correctly.
+
+31 December 2026, before the first fit, settling details the text left open:
+
+- Smoking is yes or no: a count above zero before pregnancy, or in the 1st or 2nd trimester. On task B, M1 counts either.
+- Months since last birth recorded as "no earlier live birth" (888), with a living child, count as missing.
+- M2's smooth curves are restricted cubic splines with fixed knots, listed in the code. M3 adds the product of every pair of inputs to M2's terms.
+- M3's and M4's 30 settings are compared on the first seed. The chosen one is then trained with all five.
+- M5, marked optional, is not trained.
