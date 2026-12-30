@@ -1,6 +1,8 @@
 # Model and backend plan
 
-For an app where doctors enter patient data. Written 30 December 2026. Nothing described here is built yet.
+For an app where doctors enter patient data. Written 30 December 2026.
+
+**Status:** the backend and the rules are built (the rules are not signed off by a clinician). The model is not started.
 
 ## The short version
 
@@ -68,38 +70,32 @@ Using only pregnancies that reached 28 weeks means diabetes and blood pressure s
 
 ## Rules (draft, needs an obstetrician)
 
-**Assess now:** reduced or changed fetal movements; vaginal bleeding; leaking fluid; severe abdominal pain; blood pressure 160/110 or higher, or pre-eclampsia symptoms.
-
-**Risk factors to list:** previous stillbirth; previous growth-restricted baby or abruption; suspected small baby now; age 35 or over; high BMI (cut-off to be set for Indian women); tobacco in any form; first pregnancy; diabetes; hypertension or pre-eclampsia; more than one baby; IVF; 41 weeks or more.
+The rules as built are listed in the [README](../README.md#how-a-patient-is-flagged) and live in `lib/rules.dart`.
 
 A [meta-analysis from high-income countries](https://doi.org/10.1016/S0140-6736(10)62233-7) supports age, weight, smoking, first pregnancy, a small baby, abruption, diabetes and hypertension. The other items and all thresholds are unsourced drafts. None of this is a protocol until a clinician signs it off.
 
 ## Backend
 
-Supabase, in the Mumbai region.
+Built on Supabase, in the Mumbai region. The schema is in `supabase/migrations/`.
 
 | Table | Holds |
 |---|---|
-| `patients` | id, doctor id, the clinic's own patient code, created date |
-| `visits` | patient id, date, gestational age, the inputs, warning signs, risk factors found, model version, relative risk |
+| `patients` | clinic code, name, age, height, booking weight, previous births, due date, history, delivery date |
+| `visits` | date, weight, blood pressure, findings and warning signs, notes |
+| `appointments` | time, purpose, done |
 
-- **Accounts are invite-only.** With open sign-up anyone could register as a doctor.
-- **Each doctor sees only their own patients**, enforced in the database (row-level security). A test signs in as a second doctor and confirms they see nothing.
-- **No names at first.** A patient code is enough.
+- **Each doctor sees only their own records**, enforced in the database (row-level security).
 - **One patient row is one pregnancy.** Add a pregnancies table if doctors need to follow a woman across several.
-- **Deleting a patient deletes their visits.**
+- **Deleting a patient deletes their visits and appointments.**
+- **Flags are worked out on the device** from the saved records and are not stored. Store them, with a rule version, before anyone relies on them.
 - **This repository is public.** Only the publishable key goes in the app. The service key and any patient data stay out.
 
-## App changes
+Differences from the first plan, to settle before real use:
 
-| File | Change |
-|---|---|
-| `lib/signup_page.dart` | Becomes sign-in; the fake check goes |
-| `lib/details_page.dart` | Three free-text boxes become a visit form with numbers and yes/no fields |
-| `lib/result_page.dart` (new) | Warning signs first, then risk factors, then the research estimate |
-| `lib/risk.dart` (new) | Rules and model arithmetic, with tests |
-| `lib/home_page.dart` | Real patient list and doctor name; remove Appointments, Messages and Reports, which have nothing behind them |
-| `pubspec.yaml` | Add `supabase_flutter` |
+- Sign-up is open. It should be invite-only, or anyone can register as a doctor.
+- Patient names are stored. Drop them in favour of the clinic code unless consent covers it.
+
+When the model is added, its arithmetic goes beside the rules, and each saved result needs the model version.
 
 ## Law and ethics (India)
 
@@ -112,12 +108,12 @@ This is research notes, not legal advice.
 
 ## Build order
 
-| Step | Done when |
-|---|---|
-| 1. Sign-in, patients and visits saved (made-up data only) | A visit is still there after restart; a second doctor cannot see it |
-| 2. Warning signs and risk factors | A clinician has signed off the list; each rule has a test |
-| 3. Research model | It passes the ship test above; Dart matches Python |
-| 4. Before any real patient | Ethics approval, consent, DPDP duties, regulatory advice and test licence, checked against local records |
+| Step | Done when | Now |
+|---|---|---|
+| 1. Sign-in, patients and visits saved (made-up data only) | A visit is still there after restart; a second doctor cannot see it | Built; the second-doctor check passed |
+| 2. Warning signs and risk factors | A clinician has signed off the list; each rule has a test | Built and tested; not signed off |
+| 3. Research model | It passes the ship test above; Dart matches Python | Not started |
+| 4. Before any real patient | Ethics approval, consent, DPDP duties, regulatory advice and test licence, checked against local records | Not started |
 
 Steps 1 and 2 are useful without any model.
 
@@ -125,8 +121,6 @@ Steps 1 and 2 are useful without any model.
 
 1. Is this a research or portfolio prototype, or meant for real clinic use? Step 4 only applies to the second.
 2. Is there an obstetrician to sign off the rules, or a hospital that could share records?
-3. Is Supabase acceptable?
-4. Can the Appointments, Messages and Reports cards go?
 
 ## Not checked
 
