@@ -431,7 +431,7 @@ def report(frozen):
         f"{first['tune_births']:,} live births and {first['tune_deaths']:,} fetal deaths "
         f"({100 * first['M0']['rate']:.2f}%). A blank was filled in "
         f"{100 * first['tune_blank_deaths']:.1f}% of those deaths and "
-        f"{100 * first['tune_blank_births']:.1f}% of those births, so the second column leaves "
+        f"{100 * first['tune_blank_births']:.1f}% of those births; \"AUROC, no blanks\" leaves "
         "such records out. Each cell is the first seed, then the range over five.\n",
     ]
     for task, title in (("A", "first visit"), ("B", "whole pregnancy, with undated diagnoses")):

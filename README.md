@@ -92,12 +92,12 @@ flutter test tool/screenshots_test.dart --update-goldens
 | `lib/data.dart` | Demo (in memory) and Supabase storage |
 | `lib/pages/` | Screens and forms |
 | `supabase/migrations/` | Database tables and access rules |
-| `research/` | Builds and checks the benchmark data ([how](docs/benchmark-protocol.md#data)) |
-| `docs/` | [Model and backend plan](docs/model-and-backend-plan.md), [benchmark protocol](docs/benchmark-protocol.md), [data file comparison](docs/data-comparison.md), screenshots |
+| `research/` | Builds the benchmark data and trains the baselines ([how](docs/benchmark-protocol.md#data)) |
+| `docs/` | [Model and backend plan](docs/model-and-backend-plan.md), [benchmark protocol](docs/benchmark-protocol.md), [data file comparison](docs/data-comparison.md), [dataset report](docs/dataset-report.md), [tuning report](docs/tuning-report.md), screenshots |
 
 ## Not done
 
-- No prediction model yet. The [benchmark protocol](docs/benchmark-protocol.md) sets out how one will be built and tested.
+- No prediction model in the app yet. Baselines are trained and tuned ([tuning report](docs/tuning-report.md)), but not yet scored on 2024, the test year in the [benchmark protocol](docs/benchmark-protocol.md).
 - No password reset in the app.
 - Android and web only are tested. The iOS, macOS, Windows and Linux folders are unbuilt.
 - Android release builds are signed with the debug key and use the placeholder ID `com.example.my_flutter_app`. Both must change before publishing to a store.
