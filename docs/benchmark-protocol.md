@@ -68,18 +68,18 @@ Task A is a true forward prediction. Task B is not: its diagnoses have no date, 
 ## Preparing inputs
 
 1. Unknown codes and blanks become missing.
-2. Each missing value is replaced by one drawn at random from the known values of that input in the training years, deaths and births pooled, without using the outcome. Tuning and test years draw from the same training values. A drawn value, unlike an average, cannot be spotted by a model.
+2. Training leaves out every record with a missing input. In tuning and test records, each missing value is replaced by one drawn at random from the known values of that input in the training years, deaths and births pooled, without using the outcome.
 3. Months since last birth is used only if there is at least one previous live birth still living, and is "none" otherwise. Without this, an interval with no living child would reveal a child death. With one baby, the codes 000 to 003 are impossible and count as missing.
 
 ## Years
 
 | Use | Years | Records |
 |---|---|---|
-| Train | 2018 to 2022 | every fetal death and a random 5% of live births |
+| Train | 2018 to 2022 | every fetal death and a random 5% of live births, without records that have a blank |
 | Tune and recalibrate | 2023 | all |
 | Test | 2024 | all, opened once, after every model is fixed |
 
-There is no shortage of events: the training years hold 48,258 fetal deaths and 17.8 million live births that meet the rules. The files have no personal identifiers, so a woman with pregnancies in two years cannot be linked.
+There is no shortage of events: the training years hold 48,258 fetal deaths and 17.8 million live births that meet the rules, and 37,831 of those deaths have no blank. The files have no personal identifiers, so a woman with pregnancies in two years cannot be linked.
 
 ## Models
 
@@ -142,7 +142,7 @@ Run after the main results are fixed. Start from M2 and M4 on task B, add one mi
 
 ## Sensitivity analyses
 
-- Complete records only, so nothing is filled in.
+- Scoring complete records only, so nothing is filled in.
 - Only stillbirths already dead at first assessment with no labour (`ESTOFD` = N), against all live births.
 - Training without 2020 and 2021.
 
@@ -203,3 +203,9 @@ The files are public and de-identified, for statistical use only, with no attemp
 - M2's smooth curves are restricted cubic splines with fixed knots, listed in the code. M3 adds to M2's terms the product of every pair of inputs that can occur together.
 - M3's and M4's 30 settings are compared on the first seed. The chosen one is then trained with all five.
 - M5, marked optional, is not trained.
+
+31 December 2026, after a first fit scored on 2023, before 2024 was opened:
+
+- Filled blanks told models the outcome. A blank was filled for 22.5% of 2023 fetal deaths and 4.7% of births, and filling linked inputs separately makes odd pairs: smoking in pregnancy but not before, or a previous caesarean with no living child. Such filled records died at 4.6% to 5.5%, against about 0.6% where the pair was recorded, and the first boosted trees scored them higher for it.
+- Training now leaves out every record with a blank. Everyone is still scored, with blanks filled as before. In a trial on one seed, the trees' mean risk for the odd filled records fell from about 1.3% to 0.5%, and their lead over M2 on task B fell from 0.012 to 0.007 in AUROC.
+- AUROC on records without blanks is reported beside the main figure, to show what filling adds.

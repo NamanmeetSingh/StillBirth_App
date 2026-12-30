@@ -109,9 +109,21 @@ def fill(x, table, rng):
     x["interval"][x["priorlive"] == 0] = 0  # 0 stands for "none"
 
 
-def draw(data, years, birth_share, table, seed):
-    """Inputs and outcome for some years, keeping a share of the live births."""
-    parts, outcome = [], []
+def blank(x):
+    """Records with any input missing. No interval is needed without a living child."""
+    gaps = {name: np.isnan(values) for name, values in x.items()}
+    gaps["interval"] &= x["priorlive"] > 0
+    return np.any(list(gaps.values()), axis=0)
+
+
+def draw(data, years, birth_share, table, seed, complete=False):
+    """Inputs, outcome and which records had a blank, keeping a share of live births.
+
+    With complete=True, records with a blank are left out. Training must do that:
+    blanks are far commoner for fetal deaths, and independently filled values make
+    odd pairs that a model can learn to read as "this record had a blank".
+    """
+    parts, outcome, blanks = [], [], []
     for year in years:
         for kind in ("birth", "fetal"):
             rng = np.random.default_rng([seed, year, kind == "fetal"])
@@ -120,11 +132,16 @@ def draw(data, years, birth_share, table, seed):
                 kept = rng.random(len(columns["mager"])) < birth_share
                 columns = {name: values[kept] for name, values in columns.items()}
             x = prepare(columns)
+            gaps = blank(x)
+            if complete:
+                x = {name: values[~gaps] for name, values in x.items()}
+                gaps = gaps[~gaps]
             fill(x, table, rng)
             parts.append(x)
+            blanks.append(gaps)
             outcome.append(np.full(len(x["age"]), kind == "fetal", np.int8))
     return ({name: np.concatenate([part[name] for part in parts]) for name in parts[0]},
-            np.concatenate(outcome))
+            np.concatenate(outcome), np.concatenate(blanks))
 
 
 def count(x, task):
@@ -307,11 +324,12 @@ def run_task(task, data, table, seeds=SEEDS, settings=SETTINGS):
     """Every model on every seed. The first seed chooses M3's and M4's settings."""
     chosen, runs, began = {}, [], time.time()
     for seed in seeds:
-        x, y = draw(data, TRAIN_YEARS, BIRTH_SHARE, table, seed)
-        tune_x, tune_y = draw(data, [TUNE_YEAR], 1.0, table, seed)
+        x, y, _ = draw(data, TRAIN_YEARS, BIRTH_SHARE, table, seed, complete=True)
+        tune_x, tune_y, tune_blank = draw(data, [TUNE_YEAR], 1.0, table, seed)
         run = {"seed": seed, "train_births": int((y == 0).sum()), "train_deaths": int(y.sum()),
                "tune_births": int((tune_y == 0).sum()), "tune_deaths": int(tune_y.sum()),
-               "scores": {}}
+               "tune_blank_births": float(tune_blank[tune_y == 0].mean()),
+               "tune_blank_deaths": float(tune_blank[tune_y == 1].mean()), "scores": {}}
 
         def note(model):
             print(f"task {task} seed {seed} {model}: AUROC "
@@ -321,11 +339,14 @@ def run_task(task, data, table, seeds=SEEDS, settings=SETTINGS):
             recalibration, p = recalibrate(eta, tune_y)
             run[model] = {**fitted, "recalibration": recalibration}
             run["scores"][model] = scores(tune_y, p, np.random.default_rng(seed))
+            whole = ~tune_blank
+            run["scores"][model]["auroc_complete"] = float(roc_auc_score(tune_y[whole], p[whole]))
             note(model)
 
         run["M0"] = {"rate": float(tune_y.mean())}
         run["scores"]["M0"] = scores(
             tune_y, np.full(len(tune_y), tune_y.mean()), np.random.default_rng(seed))
+        run["scores"]["M0"]["auroc_complete"] = 0.5
 
         for model, design in (("M1", count), ("M2", curves)):
             beta = logistic(design(x, task), y)
@@ -374,7 +395,7 @@ def by_year(data, table):
     """How M1's count relates to stillbirth in each year that may be read."""
     rows = []
     for year in (*TRAIN_YEARS, TUNE_YEAR):
-        x, y = draw(data, [year], 1.0, table, 0)
+        x, y, _ = draw(data, [year], 1.0, table, 0, complete=True)
         born = y == 0
         rows.append({
             "year": year, "per_factor": float(np.exp(logistic(count(x, "A"), y)[1])),
@@ -405,11 +426,13 @@ def report(frozen):
         "Written by `research/train_baselines.py`. **These are not results.** Settings were "
         "chosen and risks recalibrated on 2023, so the figures may lean optimistic. 2024 has "
         "not been opened.\n",
-        f"Trained on all {first['train_deaths']:,} fetal deaths and 5% of live births "
-        f"({min(births):,} to {max(births):,}) from 2018 to 2022. Scored on all of 2023: "
+        f"Trained on 2018 to 2022 records with no blank: {first['train_deaths']:,} fetal deaths "
+        f"and 5% of live births ({min(births):,} to {max(births):,}). Scored on all of 2023: "
         f"{first['tune_births']:,} live births and {first['tune_deaths']:,} fetal deaths "
-        f"({100 * first['M0']['rate']:.2f}%). Each cell is the first seed, then the range "
-        "over five.\n",
+        f"({100 * first['M0']['rate']:.2f}%). A blank was filled in "
+        f"{100 * first['tune_blank_deaths']:.1f}% of those deaths and "
+        f"{100 * first['tune_blank_births']:.1f}% of those births, so the second column leaves "
+        "such records out. Each cell is the first seed, then the range over five.\n",
     ]
     for task, title in (("A", "first visit"), ("B", "whole pregnancy, with undated diagnoses")):
         runs = frozen["tasks"][task]["seeds"]
@@ -425,9 +448,10 @@ def report(frozen):
         parts += [
             f"## Task {task}: {title}\n",
             table_text(
-                ["Model", "AUROC", "Precision-recall area", "Deaths in top 10% (%)",
+                ["Model", "AUROC", "AUROC, no blanks", "Precision-recall area", "Deaths in top 10% (%)",
                  "Deaths in top 5% (%)", "Log loss", "Slope before refit"],
-                [[f"{model} {name}", cell(model, "auroc", 3), cell(model, "auprc", 4),
+                [[f"{model} {name}", cell(model, "auroc", 3), cell(model, "auroc_complete", 3),
+                  cell(model, "auprc", 4),
                   cell(model, "caught_10", 1, 100), cell(model, "caught_5", 1, 100),
                   cell(model, "log_loss", 5), slope(model)] for model, name in MODELS.items()]),
         ]
@@ -456,8 +480,8 @@ def report(frozen):
                    [[name, f"{ratios['A'][name]:.2f}" if name in ratios["A"] else "-",
                      f"{ratios['B'][name]:.2f}"] for name in YES_NO["B"]]),
         "## The count of risk factors, year by year\n",
-        "The odds ratio for each further factor on task A, and how common some factors were "
-        "among live births. A slope before refit under 1 means a model fitted on earlier years "
+        "In records with no blank: the odds ratio for each further factor on task A, and how "
+        "common some factors were among live births. A slope before refit under 1 means a model fitted on earlier years "
         "had to be shrunk for 2023.\n",
         table_text(["Year", "Odds ratio per factor", "Age 35+ (%)", "BMI 25+ (%)", "Smoked (%)",
                     "Long-term high blood pressure (%)", "IVF or similar (%)"],

@@ -1,5 +1,6 @@
 """Self-check for the training code: python research/test_train_baselines.py"""
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -32,6 +33,17 @@ t.fill(x, sevens, np.random.default_rng(0))
 assert not any(np.isnan(values).any() for values in x.values())
 assert x["interval"].tolist() == [0, 7, 7]  # "none" without a living child
 assert x["height"].tolist() == [64, 7, 60]
+
+# Training leaves out records with a blank; scoring keeps and fills them.
+with tempfile.TemporaryDirectory() as folder:
+    (Path(folder) / "built").mkdir()
+    for kind in ("birth", "fetal"):
+        np.savez(Path(folder) / "built" / f"{kind}2018.npz", **columns)
+    _, outcome, gaps = t.draw(Path(folder), [2018], 1.0, sevens, 0, complete=True)
+    assert outcome.tolist() == [0, 1] and not gaps.any()  # only the first record is whole
+    everyone, outcome, gaps = t.draw(Path(folder), [2018], 1.0, sevens, 0)
+    assert len(outcome) == 6 and gaps.tolist() == [False, True, True] * 2
+    assert not any(np.isnan(values).any() for values in everyone.values())
 
 # M1: age 35+, BMI 25+, no previous birth; then smoking.
 x["artec"][:] = x["pdiab"][:] = x["phype"][:] = x["gdiab"][:] = x["ghype"][:] = 0
