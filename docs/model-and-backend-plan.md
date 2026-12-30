@@ -76,7 +76,7 @@ A [meta-analysis from high-income countries](https://doi.org/10.1016/S0140-6736(
 
 ## Backend
 
-Built on Supabase, in the Mumbai region. The schema is in `supabase/migrations/`.
+Built on Supabase, in the Frankfurt region. The schema is in `supabase/migrations/`.
 
 | Table | Holds |
 |---|---|

@@ -6,10 +6,10 @@
 //   flutter run --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_KEY=...
 const supabaseUrl = String.fromEnvironment(
   'SUPABASE_URL',
-  defaultValue: 'https://wjxhhwsegsogcqcdgmbo.supabase.co',
+  defaultValue: 'https://iepbdfytmbbijprwqxdl.supabase.co',
 );
 
 const supabaseKey = String.fromEnvironment(
   'SUPABASE_KEY',
-  defaultValue: 'sb_publishable_0lQZoOimYlWISh_SQ1ZtKg_aVczHXuC',
+  defaultValue: 'sb_publishable_yx417b9E5Smci0HBi2mZ5w_hcBy8oA0',
 );
