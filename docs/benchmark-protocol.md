@@ -12,7 +12,16 @@ Not covered: clinical use, diagnosing stillbirth, or any claim about India.
 
 ## Data
 
-US NCHS public-use birth and fetal death files, 2018 to 2024. Fields and known faults are in the [file comparison](data-comparison.md). Each user downloads the files from CDC; none are stored here. Processing needs Google Colab or similar.
+US NCHS public-use birth and fetal death files, 2018 to 2024. Fields and known faults are in the [file comparison](data-comparison.md). Each user downloads the files from CDC; none are stored here. A laptop is enough, with about 2 GB of free disk:
+
+```
+pip install -r research/requirements.txt
+python research/build_dataset.py --download
+python research/build_dataset.py
+python research/check_dataset.py
+```
+
+Records are written to `~/stillbirth-data`, outside the repository. Some years also need `unzip`, which on Windows comes with Git.
 
 ## Who is included
 
@@ -69,7 +78,7 @@ Task A is a true forward prediction. Task B is not: its diagnoses have no date, 
 | Tune and recalibrate | 2023 | all |
 | Test | 2024 | all, opened once, after every model is fixed |
 
-There is no shortage of events: 2024 alone had 9,274 fetal deaths at 28 weeks or more (twins included). The files have no personal identifiers, so a woman with pregnancies in two years cannot be linked.
+There is no shortage of events: the training years hold 48,258 fetal deaths and 17.8 million live births that meet the rules. The files have no personal identifiers, so a woman with pregnancies in two years cannot be linked.
 
 ## Models
 
@@ -177,4 +186,11 @@ The files are public and de-identified, for statistical use only, with no attemp
 
 ## Changes
 
-None yet.
+31 December 2026, after building the data and running the checks, before any model. The numbers are in the [build report](dataset-report.md).
+
+- Record counts match all 14 user guides, and unknown rates for height and smoking are within 0.25 points of them.
+- Plurality has two codes beyond the guides' 1 to 4: 9 (unknown) and 5 (five or more). Neither is one baby, so both are removed. No fetal death with unknown plurality in 2018 to 2023 was at 28 weeks or more.
+- Assisted reproduction code `X` (no infertility treatment) counts as no.
+- A previous child who died is recorded for 12.6% of fetal deaths against 1.1% of live births, in every year. The guides' warning names only some states and years. The field stays excluded as an input.
+- A previous caesarean with no living child appears for 0.56% of fetal deaths against 0.19% of live births. This is small and may be real history, so the input is unchanged.
+- Code validity was also checked in 2024, which only shows that the file was read correctly.

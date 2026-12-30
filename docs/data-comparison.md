@@ -57,7 +57,7 @@ The guide says unknowns are more common for earlier deaths, so the figures at 28
 
 ## Traps
 
-1. **Previous child deaths (`PRIORDEAD`).** The guides say some records counted the current fetal death as an earlier child who died: Florida in 2022 and 2023; Florida, Illinois, Indiana and Nebraska in 2024. The public files do not say which state a record is from, so these cannot be removed. Drop `PRIORDEAD` and live birth order, which counts it. Check `ILLB_R` in the records for the same fault.
+1. **Previous child deaths (`PRIORDEAD`).** The guides say some records counted the current fetal death as an earlier child who died: Florida in 2022 and 2023; Florida, Illinois, Indiana and Nebraska in 2024. The public files do not say which state a record is from, so these cannot be removed. Drop `PRIORDEAD` and live birth order, which counts it. Check `ILLB_R` in the records for the same fault. The records, checked later, show the gap in every year from 2018: see the [build report](dataset-report.md).
 2. **No diagnosis dates.** Gestational diabetes and hypertension are recorded as yes, no or unknown for the whole pregnancy. A longer pregnancy has more time to be diagnosed, and a prediction made at 28 weeks would be using later information. Define two tasks: at the first visit (history only), and with pregnancy diagnoses added, reported as undated.
 3. **Congenital anomalies** have their own fields for births only. For fetal deaths they appear only as a cause of death, often missing. Excluding them would treat the two groups differently, so keep them and say so.
 4. **Deaths during labour** can be identified (`ESTOFD`), but some areas do not report it. Keep all deaths in the main analysis and repeat it on deaths known to be before labour.
