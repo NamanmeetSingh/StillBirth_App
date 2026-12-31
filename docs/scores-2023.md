@@ -4,7 +4,7 @@ Written by `research/score.py`. 2023 chose the settings and refitted the risks, 
 
 3,461,907 live births and 8,974 stillbirths (0.26%). A blank was filled in 22.5% of the stillbirths and 4.8% of the live births.
 
-Each figure is the first seed's, with a 95% interval from 1,000 resamples in brackets. Models fitted with the other four seeds give the ranges. Frozen models: `dea56fedbc73`.
+Each figure is the first seed's, with a 95% interval from 1,000 resamples in brackets. Models fitted with the other four seeds give the ranges. Frozen models: `783db65c3fca`; trained without 2020 and 2021: `8e44c01110d1`.
 
 ## Task A: first visit
 
@@ -79,6 +79,10 @@ Risks were refitted on all records, blanks included. Observed / expected under 1
 | Records with no blank | M4 | 6,952 | 0.609 [0.602, 0.615] | 1.03 [0.98, 1.07] | 0.81 [0.80, 0.84] |
 | Stillbirths dead before labour, against all births | M2 | 4,731 | 0.600 [0.591, 0.608] | - | - |
 | Stillbirths dead before labour, against all births | M4 | 4,731 | 0.604 [0.596, 0.612] | - | - |
+| Trained without 2020 and 2021 | M2 | 8,974 | 0.601 [0.595, 0.607] | 1.00 [0.96, 1.04] | 1.00 [0.98, 1.02] |
+| Trained without 2020 and 2021 | M4 | 8,974 | 0.604 [0.598, 0.610] | 1.00 [0.95, 1.04] | 1.00 [0.98, 1.02] |
+
+AUROC without 2020 and 2021, less the main model's, on the same records: M2 -0.0007 [-0.0012, -0.0002]; M4 -0.0024 [-0.0034, -0.0014].
 
 ## Task B: whole pregnancy, with undated diagnoses
 
@@ -153,6 +157,10 @@ Risks were refitted on all records, blanks included. Observed / expected under 1
 | Records with no blank | M4 | 6,952 | 0.611 [0.604, 0.618] | 1.03 [0.98, 1.07] | 0.81 [0.80, 0.84] |
 | Stillbirths dead before labour, against all births | M2 | 4,731 | 0.600 [0.591, 0.609] | - | - |
 | Stillbirths dead before labour, against all births | M4 | 4,731 | 0.607 [0.598, 0.615] | - | - |
+| Trained without 2020 and 2021 | M2 | 8,974 | 0.601 [0.596, 0.607] | 1.00 [0.96, 1.04] | 1.00 [0.98, 1.02] |
+| Trained without 2020 and 2021 | M4 | 8,974 | 0.606 [0.601, 0.612] | 1.00 [0.96, 1.04] | 1.00 [0.98, 1.02] |
+
+AUROC without 2020 and 2021, less the main model's, on the same records: M2 -0.0008 [-0.0014, -0.0003]; M4 -0.0028 [-0.0040, -0.0018].
 
 ## Stated in advance
 
