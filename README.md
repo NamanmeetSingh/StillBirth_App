@@ -92,7 +92,7 @@ flutter test tool/screenshots_test.dart --update-goldens
 | `lib/data.dart` | Demo (in memory) and Supabase storage |
 | `lib/pages/` | Screens and forms |
 | `supabase/migrations/` | Database tables and access rules |
-| `research/` | Builds the benchmark data and trains the baselines ([how](docs/benchmark-protocol.md#data)) |
+| `research/` | Builds the benchmark data, trains the baselines and scores them ([how](docs/benchmark-protocol.md#data)) |
 | `docs/` | [Model and backend plan](docs/model-and-backend-plan.md), [benchmark protocol](docs/benchmark-protocol.md), [data file comparison](docs/data-comparison.md), [dataset report](docs/dataset-report.md), [tuning report](docs/tuning-report.md), screenshots |
 
 ## Not done

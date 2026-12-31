@@ -20,6 +20,7 @@ python research/build_dataset.py --download
 python research/build_dataset.py
 python research/check_dataset.py
 python research/train_baselines.py
+python research/score.py
 ```
 
 Records are written to `~/stillbirth-data`, outside the repository. Some years also need `unzip`, which on Windows comes with Git.
@@ -209,3 +210,13 @@ The files are public and de-identified, for statistical use only, with no attemp
 - Filled blanks told models the outcome. A blank was filled for 22.5% of 2023 fetal deaths and 4.7% of births, and filling linked inputs separately makes odd pairs: smoking in pregnancy but not before, or a previous caesarean with no living child. Such filled records died at 4.6% to 5.5%, against about 0.6% where the pair was recorded, and the first boosted trees scored them higher for it.
 - Training now leaves out every record with a blank. Everyone is still scored, with blanks filled as before. In a trial on one seed, the trees' mean risk for the odd filled records fell from about 1.3% to 0.5%, and their lead over M2 on task B fell from 0.012 to 0.007 in AUROC.
 - AUROC on records without blanks is reported beside the main figure, to show what filling adds.
+
+31 December 2026, scoring details fixed before 2024 was opened:
+
+- Calibration slope and intercept come from a logistic regression of the outcome on the model's log odds. The intercept is refitted with the slope held at 1.
+- Records tied on risk at the 10% and 5% cut-offs share the last places in proportion, which is the average over random tie-breaking.
+- Net benefit is shown per 10,000 pregnancies at 0.2%, 0.3% and so on up to 1%.
+- The scaled Brier score compares with giving everyone that year's stillbirth rate.
+- Intervals are the 2.5th to 97.5th percentiles of 1,000 resamples of the first seed's scores; the other seeds give a range. Subgroup intervals are shown for M2 and M4.
+- BMI is split at 18.5, 25 and 30. "First birth or not" means no previous living child, or at least one. Subgroups use recorded values, and a blank is its own group.
+- For stillbirths dead before labour, only AUROC is reported.
