@@ -20,6 +20,7 @@ python research/build_dataset.py --download
 python research/build_dataset.py
 python research/check_dataset.py
 python research/train_baselines.py
+python research/train_baselines.py --without-2020-2021
 python research/score.py
 ```
 
@@ -220,3 +221,10 @@ The files are public and de-identified, for statistical use only, with no attemp
 - Intervals are the 2.5th to 97.5th percentiles of 1,000 resamples of the first seed's scores; the other seeds give a range. Subgroup intervals are shown for M2 and M4.
 - BMI is split at 18.5, 25 and 30. "First birth or not" means no previous living child, or at least one. Subgroups use recorded values, and a blank is its own group.
 - For stillbirths dead before labour, only AUROC is reported.
+
+31 December 2026, before the check without 2020 and 2021 was fitted and before 2024 was opened:
+
+- The check trains on 2018, 2019 and 2022 with the same five seeds, so its training records are the main ones less those of 2020 and 2021.
+- M3 and M4 keep the settings chosen for the main models, with no new search. Risks are refitted on 2023 as usual.
+- Blanks in 2023 and 2024 are filled as for the main models, so both are scored on identical records.
+- M2 and M4 are reported, with their difference in AUROC from the main models on the same resamples. The check changes nothing about what goes into the app.

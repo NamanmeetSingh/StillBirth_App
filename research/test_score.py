@@ -67,6 +67,13 @@ flat, _ = engine(np.full(len(dead), dead.mean()), dead)
 assert flat[("A", "M2", "auroc")] == 0.5 and np.isnan(flat[("A", "M2", "slope")])
 assert abs(flat[("A", "M2", "caught_10")] - 0.1) < 1e-9 and abs(flat[("A", "M2", "oe")] - 1) < 1e-6
 
+# The model trained on fewer years is compared with its main model on the same records.
+both = {("A", "M2"): s.binned(risk, dead), ("A", "M2 check"): s.binned(risk[::-1].copy(), dead)}
+both.update({("A", m): both[("A", "M2")] for m in ("M1", "M3", "M4")})
+out = s.tally(both, {"Age": np.zeros(len(dead), np.int32)}, np.ones(len(dead)))
+assert out[("A", "M2 check-M2")] == out[("A", "M2 check", "auroc")] - out[("A", "M2", "auroc")] < 0
+assert ("A", "M4 check-M4") not in out
+
 # Groups follow what was recorded; blanks are their own group.
 x = {"age": np.array([19.0, 35.0]), "bmi": np.array([np.nan, 30.0]),
      "priorlive": np.array([0.0, 2.0])}

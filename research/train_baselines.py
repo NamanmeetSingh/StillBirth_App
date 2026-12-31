@@ -4,6 +4,9 @@ Trains on 2018 to 2022, tunes and recalibrates on 2023, and refuses to read
 2024. The rules are in docs/benchmark-protocol.md. Writes
 research/frozen_models.json and docs/tuning-report.md (totals only); the
 boosted-tree files stay beside the data.
+
+With --without-2020-2021 it fits the protocol's sensitivity check instead: the
+same models and settings on fewer years, frozen in a file of its own.
 """
 import os
 
@@ -31,6 +34,8 @@ from sklearn.linear_model import LogisticRegression, enet_path
 from sklearn.metrics import average_precision_score, log_loss, roc_auc_score
 
 TRAIN_YEARS = range(2018, 2023)
+CHECK_YEARS = (2018, 2019, 2022)
+CHECK = "_without_2020_2021"  # marks the check's files
 TUNE_YEAR = 2023
 BIRTH_SHARE = 0.05
 SEEDS = range(5)
@@ -320,11 +325,15 @@ def trees(X, y, setting, seed):
     return lgb.train(params, lgb.Dataset(X, y), params.pop("rounds"))
 
 
-def run_task(task, data, table, seeds=SEEDS, settings=SETTINGS):
-    """Every model on every seed. The first seed chooses M3's and M4's settings."""
-    chosen, runs, began = {}, [], time.time()
+def run_task(task, data, table, seeds=SEEDS, settings=SETTINGS, years=TRAIN_YEARS,
+             chosen=None, tag=""):
+    """Every model on every seed.
+
+    The first seed chooses M3's and M4's settings, unless they are given.
+    """
+    chosen, runs, began = dict(chosen or {}), [], time.time()
     for seed in seeds:
-        x, y, _ = draw(data, TRAIN_YEARS, BIRTH_SHARE, table, seed, complete=True)
+        x, y, _ = draw(data, years, BIRTH_SHARE, table, seed, complete=True)
         tune_x, tune_y, tune_blank = draw(data, [TUNE_YEAR], 1.0, table, seed)
         run = {"seed": seed, "train_births": int((y == 0).sum()), "train_deaths": int(y.sum()),
                "tune_births": int((tune_y == 0).sum()), "tune_deaths": int(tune_y.sum()),
@@ -381,12 +390,12 @@ def run_task(task, data, table, seeds=SEEDS, settings=SETTINGS):
                 print(f"task {task} trees {setting['num_leaves']} leaves, {setting['rounds']} "
                       f"rounds: log loss {loss:.6f} [{time.time() - began:.0f}s]", flush=True)
         chosen["M4"] = best[1]
-        path = data / "models" / f"task{task}_seed{seed}_M4.txt"
+        path = data / "models" / f"task{task}{tag}_seed{seed}_M4.txt"
         best[2].save_model(path)
         keep("M4", best[3], {"sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
 
         runs.append(run)
-        (data / "models" / f"task{task}.json").write_text(
+        (data / "models" / f"task{task}{tag}.json").write_text(
             json.dumps({"chosen": chosen, "seeds": runs}))
     return {"chosen": chosen, "seeds": runs}
 
@@ -498,22 +507,39 @@ def report(frozen):
     return "\n".join(parts)
 
 
-def main(data):
+def fingerprint(path):
+    """SHA-256 as committed: the same whatever line endings the checkout uses."""
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def main(data, check=False):
+    root = Path(__file__).parent.parent
+    main_file = root / "research" / "frozen_models.json"
     (data / "models").mkdir(exist_ok=True)
+    # The check fills blanks from the same table, so both score identical records.
     table = fill_table(data)
     print("counted the values that fill blanks", flush=True)
+    options = {task: {} for task in YES_NO}
+    if check:  # nothing is searched: the main models' settings, from the frozen file
+        before = json.loads(main_file.read_bytes())
+        options = {task: {"years": CHECK_YEARS, "tag": CHECK,
+                          "chosen": before["tasks"][task]["chosen"]} for task in YES_NO}
     with ProcessPoolExecutor(2) as pool:
-        jobs = {task: pool.submit(run_task, task, data, table) for task in YES_NO}
+        jobs = {task: pool.submit(run_task, task, data, table, **options[task]) for task in YES_NO}
         tasks = {task: job.result() for task, job in jobs.items()}
     frozen = {
-        "train_years": list(TRAIN_YEARS), "tune_year": TUNE_YEAR, "birth_share": BIRTH_SHARE,
-        "knots": KNOTS,
+        "train_years": list(CHECK_YEARS if check else TRAIN_YEARS), "tune_year": TUNE_YEAR,
+        "birth_share": BIRTH_SHARE, "knots": KNOTS,
         "versions": {m.__name__: m.__version__ for m in (np, scipy, sklearn, lgb)},
         "tasks": tasks,
-        "by_year": by_year(data, table),
     }
-    root = Path(__file__).parent.parent
-    (root / "research" / "frozen_models.json").write_text(
+    if check:
+        frozen["main_sha256"] = fingerprint(main_file)
+        (root / "research" / f"frozen{CHECK}.json").write_text(
+            json.dumps(frozen, indent=1), encoding="utf-8")
+        return
+    frozen["by_year"] = by_year(data, table)
+    main_file.write_text(
         json.dumps(frozen, indent=1), encoding="utf-8")
     (root / "docs" / "tuning-report.md").write_text(report(frozen), encoding="utf-8")
 
@@ -521,4 +547,6 @@ def main(data):
 if __name__ == "__main__":
     options = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     options.add_argument("--data", type=Path, default=Path.home() / "stillbirth-data")
-    main(options.parse_args().data)
+    options.add_argument("--without-2020-2021", action="store_true")
+    args = options.parse_args()
+    main(args.data, args.without_2020_2021)

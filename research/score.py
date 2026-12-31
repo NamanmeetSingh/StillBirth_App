@@ -36,6 +36,8 @@ THRESHOLDS = (0.002, 0.003, 0.004, 0.005, 0.006, 0.007, 0.008, 0.009, 0.01)
 TOO_FEW_DEATHS = 100
 DETAILED = tuple((task, model) for task in t.YES_NO for model in ("M2", "M4"))
 PAIRS = (("M2", "M1"), ("M3", "M2"), ("M4", "M2"))
+CHECK_MODELS = ("M2", "M4")  # also scored as trained without 2020 and 2021
+CHECK_PAIRS = tuple((f"{model} check", model) for model in CHECK_MODELS)
 GROUPS = {
     "Age": ("Under 20", "20 to 34", "35 to 39", "40 and over", "Not recorded"),
     "BMI before pregnancy": ("Under 18.5", "18.5 to 24.9", "25 to 29.9", "30 and over",
@@ -97,11 +99,11 @@ def read(data, year, table, seed):
     return join(inputs), np.concatenate(outcome), join(codes)
 
 
-def predict(x, task, run, data):
+def predict(x, task, run, data, tag=""):
     """Each frozen model's risk for every record."""
     eta = {model: t.linear(design, x, np.array(run[model]["beta"]), task)
            for model, design in (("M1", t.count), ("M2", t.curves), ("M3", t.pairs))}
-    path = data / "models" / f"task{task}_seed{run['seed']}_M4.txt"
+    path = data / "models" / f"task{task}{tag}_seed{run['seed']}_M4.txt"
     if hashlib.sha256(path.read_bytes()).hexdigest() != run["M4"]["sha256"]:
         raise SystemExit(f"{path} is not the frozen model")
     eta["M4"] = lgb.Booster(model_file=str(path)).predict(
@@ -215,9 +217,10 @@ def tally(models, codes, weight, detailed=()):
                 if (name, group) == ("Blanks", 0):
                     out[(*where, "slope")] = calibration(births, deaths, model["logodds"])[1]
     for task in {task for task, _ in models}:
-        for better, worse in PAIRS:
-            out[(task, f"{better}-{worse}")] = (out[(task, better, "auroc")]
-                                                - out[(task, worse, "auroc")])
+        for better, worse in PAIRS + CHECK_PAIRS:
+            if (task, better) in models:
+                out[(task, f"{better}-{worse}")] = (out[(task, better, "auroc")]
+                                                    - out[(task, worse, "auroc")])
     return out
 
 
@@ -241,9 +244,12 @@ def models_for(data, year, table, frozen, seed):
     risks = {}
     for task in TASKS:
         run = frozen["tasks"][task]["seeds"][seed]
-        assert run["seed"] == seed
+        other = frozen["check"]["tasks"][task]["seeds"][seed]
+        assert run["seed"] == other["seed"] == seed
         risks.update({(task, model): risk
                       for model, risk in predict(x, task, run, data).items()})
+        without = predict(x, task, other, data, t.CHECK)
+        risks.update({(task, f"{model} check"): without[model] for model in CHECK_MODELS})
     return {key: binned(risk, dead) for key, risk in risks.items()}, codes, risks, dead
 
 
@@ -327,7 +333,8 @@ def report(year, result):
         f"{100 * facts['blank_births']:.1f}% of the live births.\n",
         f"Each figure is the first seed's, with a 95% interval from {facts['resamples']:,} "
         "resamples in brackets. Models fitted with the other four seeds give the ranges. "
-        f"Frozen models: `{facts['frozen_sha256'][:12]}`.\n",
+        f"Frozen models: `{facts['frozen_sha256'][:12]}`; trained without 2020 and 2021: "
+        f"`{facts['check_sha256'][:12]}`.\n",
     ]
     for task, name in TASKS.items():
         parts += [
@@ -392,7 +399,14 @@ def report(year, result):
                 + [["Stillbirths dead before labour, against all births", model,
                     f"{point[(task, model, 'Timing', 0, 'deaths')]:,.0f}",
                     value((task, model, "Timing", 0, "auroc")), "-", "-"]
-                   for model in ("M2", "M4")]),
+                   for model in ("M2", "M4")]
+                + [["Trained without 2020 and 2021", model, f"{facts['deaths']:,}",
+                    value((task, f"{model} check", "auroc")),
+                    value((task, f"{model} check", "slope"), 2),
+                    value((task, f"{model} check", "oe"), 2)] for model in CHECK_MODELS]),
+            "AUROC without 2020 and 2021, less the main model's, on the same records: "
+            + "; ".join(f"{model} {value((task, f'{better}-{model}'), 4)}"
+                        for better, model in CHECK_PAIRS) + ".\n",
         ]
 
     def verdict(holds):
@@ -441,8 +455,12 @@ def plain(scores):
 
 def main(data, year, resamples, workers):
     root = Path(__file__).parent.parent
-    text = (root / "research" / "frozen_models.json").read_bytes()
-    frozen = json.loads(text)
+    main_file = root / "research" / "frozen_models.json"
+    check_file = root / "research" / f"frozen{t.CHECK}.json"
+    frozen = json.loads(main_file.read_bytes())
+    frozen["check"] = json.loads(check_file.read_bytes())
+    if frozen["check"]["main_sha256"] != t.fingerprint(main_file):
+        raise SystemExit(f"{check_file.name} was fitted beside other main models")
     table = t.fill_table(data)
     began = time.time()
 
@@ -461,9 +479,11 @@ def main(data, year, resamples, workers):
         for seed, scores in enumerate([point, *seeds]):
             for task in TASKS:
                 before = frozen["tasks"][task]["seeds"][seed]["scores"]
-                for model in t.MODELS:
+                other = frozen["check"]["tasks"][task]["seeds"][seed]["scores"]
+                expected = {**before, **{f"{m} check": other[m] for m in CHECK_MODELS}}
+                for model, figures in expected.items():
                     for name in ("auroc", "auprc"):
-                        gap = scores[(task, model, name)] - before[model][name]
+                        gap = scores[(task, model, name)] - figures[name]
                         assert abs(gap) < 1e-6, (seed, task, model, name, gap)
         say("matches the tuning run's AUROC and PR area for every model and seed")
 
@@ -472,7 +492,8 @@ def main(data, year, resamples, workers):
     facts = {
         "births": int((~dead).sum()), "deaths": int(dead.sum()),
         "blank_births": float(blank[~dead].mean()), "blank_deaths": float(blank[dead].mean()),
-        "resamples": resamples, "frozen_sha256": hashlib.sha256(text).hexdigest(),
+        "resamples": resamples, "frozen_sha256": t.fingerprint(main_file),
+        "check_sha256": t.fingerprint(check_file),
     }
     del risks
     with ProcessPoolExecutor(workers, initializer=share, initargs=(models, codes)) as pool:
