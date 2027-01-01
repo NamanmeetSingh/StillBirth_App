@@ -181,15 +181,6 @@ Shown for the rehearsal only; 2024 decides.
 
 M2 on task A beats M1 by 0.044 (needs 0.02) with a calibration slope of 1.00 (needs 0.9 to 1.1): this cannot be judged on the year that refitted the risks.
 
-The app's copy keeps M2's coefficients and slope, so it ranks as M2 does, and takes its level from 2023 records with no blank (`research/app_model.json`, `027cc314c85c`). Observed / expected:
-
-| Level set on | All records | Records with no blank |
-|---|---|---|
-| All 2023 records (the benchmark's M2) | 1.00 [0.98, 1.02] | 0.81 [0.79, 0.83] |
-| 2023 records with no blank (the app's) | 1.23 [1.20, 1.25] | 1.00 [0.98, 1.02] |
-
-One level cannot fit both: more stillbirth records than birth records have a blank, so records with none die less often.
-
 ## Calibration
 
 ![Calibration of M2 and M4 in 2023](scores-2023-calibration.png)

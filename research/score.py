@@ -38,8 +38,6 @@ DETAILED = tuple((task, model) for task in t.YES_NO for model in ("M2", "M4"))
 PAIRS = (("M2", "M1"), ("M3", "M2"), ("M4", "M2"))
 CHECK_MODELS = ("M2", "M4")  # also scored as trained without 2020 and 2021
 CHECK_PAIRS = tuple((f"{model} check", model) for model in CHECK_MODELS)
-APP = ("A", "app")  # M2 with its level set on records with no blank
-SCORED = DETAILED + (APP,)  # broken down by group as well
 GROUPS = {
     "Age": ("Under 20", "20 to 34", "35 to 39", "40 and over", "Not recorded"),
     "BMI before pregnancy": ("Under 18.5", "18.5 to 24.9", "25 to 29.9", "30 and over",
@@ -238,7 +236,7 @@ def resample(index):
     models, codes = SHARED
     n = len(codes["Age"])
     drawn = np.random.default_rng([RESAMPLE_SEED, index]).integers(0, n, n)
-    return tally(models, codes, np.bincount(drawn, minlength=n).astype(np.float64), SCORED)
+    return tally(models, codes, np.bincount(drawn, minlength=n).astype(np.float64), DETAILED)
 
 
 def models_for(data, year, table, frozen, seed):
@@ -252,10 +250,6 @@ def models_for(data, year, table, frozen, seed):
                       for model, risk in predict(x, task, run, data).items()})
         without = predict(x, task, other, data, t.CHECK)
         risks.update({(task, f"{model} check"): without[model] for model in CHECK_MODELS})
-    if seed == 0:  # there is one app model, made from the first seed's M2
-        a, b = frozen["app"]["recalibration"]
-        eta = t.linear(t.curves, x, np.array(frozen["app"]["beta"]), "A")
-        risks[APP] = expit(a + b * eta.astype(np.float64))
     return {key: binned(risk, dead) for key, risk in risks.items()}, codes, risks, dead
 
 
@@ -441,16 +435,6 @@ def report(year, result):
         f"{slope:.2f} (needs 0.9 to 1.1): "
         + ("this cannot be judged on the year that refitted the risks.\n" if rehearsal else
            f"**it {'ships' if ships else 'does not ship'}**.\n"),
-        "The app's copy keeps M2's coefficients and slope, so it ranks as M2 does, and takes "
-        "its level from 2023 records with no blank (`research/app_model.json`, "
-        f"`{facts['app_sha256'][:12]}`). Observed / expected:\n",
-        t.table_text(
-            ["Level set on", "All records", "Records with no blank"],
-            [[label, value((*key, "oe"), 2), value((*key, "Blanks", 0, "oe"), 2)]
-             for label, key in (("All 2023 records (the benchmark's M2)", ("A", "M2")),
-                                ("2023 records with no blank (the app's)", APP))]),
-        "One level cannot fit both: more stillbirth records than birth records have a blank, so "
-        "records with none die less often.\n",
         "## Calibration\n",
         f"![Calibration of M2 and M4 in {year}](scores-{year}-calibration.png)\n",
         t.table_text(
@@ -474,12 +458,9 @@ def main(data, year, resamples, workers):
     main_file = root / "research" / "frozen_models.json"
     check_file = root / "research" / f"frozen{t.CHECK}.json"
     frozen = json.loads(main_file.read_bytes())
-    app_file = root / "research" / "app_model.json"
     frozen["check"] = json.loads(check_file.read_bytes())
-    frozen["app"] = json.loads(app_file.read_bytes())
-    for part, path in (("check", check_file), ("app", app_file)):
-        if frozen[part]["main_sha256"] != t.fingerprint(main_file):
-            raise SystemExit(f"{path.name} was fitted beside other main models")
+    if frozen["check"]["main_sha256"] != t.fingerprint(main_file):
+        raise SystemExit(f"{check_file.name} was fitted beside other main models")
     table = t.fill_table(data)
     began = time.time()
 
@@ -491,7 +472,7 @@ def main(data, year, resamples, workers):
                               [(data, year, table, frozen, seed) for seed in range(1, 5)]))
     say("scored seeds 1 to 4")
     models, codes, risks, dead = models_for(data, year, table, frozen, 0)
-    point = tally(models, codes, np.ones(len(dead)), SCORED)
+    point = tally(models, codes, np.ones(len(dead)), DETAILED)
     say("scored seed 0")
 
     if year == t.TUNE_YEAR:  # the same models on the same year must give the same figures
@@ -505,9 +486,6 @@ def main(data, year, resamples, workers):
                         gap = scores[(task, model, name)] - figures[name]
                         assert abs(gap) < 1e-6, (seed, task, model, name, gap)
         say("matches the tuning run's AUROC and PR area for every model and seed")
-        # The app's level was set here, and moving a level cannot change the ranking.
-        assert abs(point[(*APP, "Blanks", 0, "oe")] - 1) < 1e-5
-        assert abs(point[(*APP, "auroc")] - point[("A", "M2", "auroc")]) < 1e-9
 
     curves = {key: tenths(risks[key], dead) for key in DETAILED}
     blank = codes["Blanks"] == 1
@@ -515,7 +493,7 @@ def main(data, year, resamples, workers):
         "births": int((~dead).sum()), "deaths": int(dead.sum()),
         "blank_births": float(blank[~dead].mean()), "blank_deaths": float(blank[dead].mean()),
         "resamples": resamples, "frozen_sha256": t.fingerprint(main_file),
-        "check_sha256": t.fingerprint(check_file), "app_sha256": t.fingerprint(app_file),
+        "check_sha256": t.fingerprint(check_file),
     }
     del risks
     with ProcessPoolExecutor(workers, initializer=share, initargs=(models, codes)) as pool:

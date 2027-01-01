@@ -21,7 +21,6 @@ python research/build_dataset.py
 python research/check_dataset.py
 python research/train_baselines.py
 python research/train_baselines.py --without-2020-2021
-python research/train_baselines.py --app
 python research/score.py
 ```
 
@@ -235,3 +234,9 @@ The files are public and de-identified, for statistical use only, with no attemp
 - The app's copy of M2 (task A, first seed) takes a new level: its intercept is refitted so that as many stillbirths are expected as occurred among 2023 records with no blank. Coefficients and slope are unchanged, so its ranking, the condition for shipping and every benchmark score stay as they were. It is frozen in `research/app_model.json`.
 - This lowers its risks by about 19%. On those records the benchmark's M2 expects 23% more stillbirths than occurred, but that follows from which records are left out: 22.5% of 2023 stillbirths had a blank against 4.8% of births, so the rate falls from 2.59 to 2.10 per 1,000. The lower level is right only if pregnancies whose records have a blank are unlike those the app will see. If blanks come from how a death is reported, it understates risk.
 - 2024 reports observed / expected at both levels, on all records and on records with no blank.
+
+1 January 2027, later the same day, before 2024 was opened:
+
+- The new level above is withdrawn. The app's model is M2 on task A from the first seed, as frozen in `research/frozen_models.json`, with the level of all 2023 records. The separate app file and its code are removed.
+- Reason: at a first visit every question gets an answer, and whether the record of that pregnancy will later have gaps is not yet known. The lower level would understate risk if blanks come mostly from how a death is reported, as seems likely: records missing the number of previous living children held 28.7 times the stillbirths M2 expected. The data cannot prove this.
+- 2024 reports M2's observed / expected on all records and on records with no blank, as before.

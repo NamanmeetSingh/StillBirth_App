@@ -79,9 +79,4 @@ eta = rng.normal(size=200_000)
 (a, b), p = t.recalibrate(eta, (rng.random(200_000) < expit(-1 + 0.5 * eta)).astype(int))
 assert abs(a + 1) < 0.03 and abs(b - 0.5) < 0.03, (a, b)
 
-# The app's level: as many deaths expected as occurred.
-eta = rng.normal(-6, 0.5, 100_000)
-y = rng.random(100_000) < 0.004
-assert abs(expit(t.level(eta, y) + eta).sum() - y.sum()) < 1e-6
-
 print("ok")
