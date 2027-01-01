@@ -21,6 +21,7 @@ python research/build_dataset.py
 python research/check_dataset.py
 python research/train_baselines.py
 python research/train_baselines.py --without-2020-2021
+python research/train_baselines.py --app
 python research/score.py
 ```
 
@@ -228,3 +229,9 @@ The files are public and de-identified, for statistical use only, with no attemp
 - M3 and M4 keep the settings chosen for the main models, with no new search. Risks are refitted on 2023 as usual.
 - Blanks in 2023 and 2024 are filled as for the main models, so both are scored on identical records.
 - M2 and M4 are reported, with their difference in AUROC from the main models on the same resamples. The check changes nothing about what goes into the app.
+
+1 January 2027, before 2024 was opened:
+
+- The app's copy of M2 (task A, first seed) takes a new level: its intercept is refitted so that as many stillbirths are expected as occurred among 2023 records with no blank. Coefficients and slope are unchanged, so its ranking, the condition for shipping and every benchmark score stay as they were. It is frozen in `research/app_model.json`.
+- This lowers its risks by about 19%. On those records the benchmark's M2 expects 23% more stillbirths than occurred, but that follows from which records are left out: 22.5% of 2023 stillbirths had a blank against 4.8% of births, so the rate falls from 2.59 to 2.10 per 1,000. The lower level is right only if pregnancies whose records have a blank are unlike those the app will see. If blanks come from how a death is reported, it understates risk.
+- 2024 reports observed / expected at both levels, on all records and on records with no blank.

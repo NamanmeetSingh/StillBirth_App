@@ -6,7 +6,8 @@ research/frozen_models.json and docs/tuning-report.md (totals only); the
 boosted-tree files stay beside the data.
 
 With --without-2020-2021 it fits the protocol's sensitivity check instead: the
-same models and settings on fewer years, frozen in a file of its own.
+same models and settings on fewer years, frozen in a file of its own. With --app
+it freezes the app's copy of M2, whose level comes from records with no blank.
 """
 import os
 
@@ -28,6 +29,7 @@ import lightgbm as lgb
 import numpy as np
 import scipy
 import sklearn
+from scipy.optimize import brentq
 from scipy.special import expit, logit
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.linear_model import LogisticRegression, enet_path
@@ -292,6 +294,11 @@ def recalibrate(eta, y):
     return [float(a), float(b)], expit(a + b * eta)
 
 
+def level(eta, y):
+    """The intercept at which as many deaths are expected as occurred, slope kept."""
+    return float(brentq(lambda a: expit(a + eta).sum() - y.sum(), -30, 30, xtol=1e-12))
+
+
 def scores(y, p, rng):
     order = np.lexsort((rng.random(len(p)), -p))  # highest risk first, ties at random
     caught = {f"caught_{round(100 * share)}":
@@ -544,9 +551,38 @@ def main(data, check=False):
     (root / "docs" / "tuning-report.md").write_text(report(frozen), encoding="utf-8")
 
 
+def app_model(data):
+    """The app's copy of M2 on task A, first seed: the same coefficients and slope,
+    with the level set on tuning-year records that have no blank."""
+    root = Path(__file__).parent.parent
+    main_file = root / "research" / "frozen_models.json"
+    run = json.loads(main_file.read_bytes())["tasks"]["A"]["seeds"][0]
+    x, y, _ = draw(data, [TUNE_YEAR], 1.0, fill_table(data), run["seed"], complete=True)
+    beta, slope = run["M2"]["beta"], run["M2"]["recalibration"][1]
+    eta = slope * linear(curves, x, np.array(beta), "A").astype(np.float64)
+    model = {
+        "model": "M2", "task": "A", "seed": run["seed"],
+        "level_set_on": f"{TUNE_YEAR} records with no blank",
+        "births": int((y == 0).sum()), "deaths": int(y.sum()),
+        "knots": KNOTS, "yes_no": YES_NO["A"], "beta": beta,
+        "recalibration": [level(eta, y), slope],  # risk = expit(a + b * log odds from beta)
+        "main_sha256": fingerprint(main_file),
+    }
+    (root / "research" / "app_model.json").write_text(
+        json.dumps(model, indent=1), encoding="utf-8")
+    before = run["M2"]["recalibration"][0]
+    print(f"{model['deaths']:,} stillbirths among {model['births'] + model['deaths']:,} records; "
+          f"intercept {before:.4f} -> {model['recalibration'][0]:.4f}, odds times "
+          f"{np.exp(model['recalibration'][0] - before):.3f}")
+
+
 if __name__ == "__main__":
     options = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     options.add_argument("--data", type=Path, default=Path.home() / "stillbirth-data")
     options.add_argument("--without-2020-2021", action="store_true")
+    options.add_argument("--app", action="store_true")
     args = options.parse_args()
-    main(args.data, args.without_2020_2021)
+    if args.app:
+        app_model(args.data)
+    else:
+        main(args.data, args.without_2020_2021)
