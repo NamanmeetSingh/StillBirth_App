@@ -325,7 +325,8 @@ def report(year, result):
         title + "\n",
         "Written by `research/score.py`."
         + (" 2023 chose the settings and refitted the risks, so calibration is perfect by "
-           "construction and the other figures may lean optimistic. 2024 has not been opened."
+           "construction and the other figures may lean optimistic. The results are in "
+           "[scores-2024.md](scores-2024.md)."
            if rehearsal else "") + "\n",
         f"{facts['births']:,} live births and {facts['deaths']:,} stillbirths "
         f"({100 * facts['deaths'] / (facts['births'] + facts['deaths']):.2f}%). A blank was filled "
@@ -369,8 +370,8 @@ def report(year, result):
                  for threshold in THRESHOLDS]),
             "### Subgroups\n",
             f"Groups with fewer than {TOO_FEW_DEATHS} stillbirths are too small to judge. A blank "
-            "is filled with a typical value, so no model can raise the risk of a record for having "
-            "one.\n",
+            "is filled with a value drawn at random from the training years, so no model can raise "
+            "the risk of a record for having one.\n",
         ]
         rows = []
         for grouping_name in SUBGROUPS:
@@ -386,8 +387,10 @@ def report(year, result):
             t.table_text(["By", "Group", "Stillbirths", "M2 AUROC", "M2 observed / expected",
                           "M4 AUROC", "M4 observed / expected"], rows),
             "### Sensitivity analyses\n",
-            "Risks were refitted on all records, blanks included. Observed / expected under 1 on "
-            "records with no blank means the risks run high for complete answers.\n",
+            "Risks were refitted on all records, blanks included. Stillbirth records have more "
+            "blanks than birth records, so leaving records with a blank out lowers the stillbirth "
+            "rate. An observed / expected under 1 on the rest follows from that, and does not by "
+            "itself show that the risks run high.\n",
             t.table_text(
                 ["Scored on", "Model", "Stillbirths", "AUROC", "Calibration slope",
                  "Observed / expected"],

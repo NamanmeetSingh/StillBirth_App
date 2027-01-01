@@ -93,11 +93,11 @@ flutter test tool/screenshots_test.dart --update-goldens
 | `lib/pages/` | Screens and forms |
 | `supabase/migrations/` | Database tables and access rules |
 | `research/` | Builds the benchmark data, trains the baselines and scores them ([how](docs/benchmark-protocol.md#data)) |
-| `docs/` | [Model and backend plan](docs/model-and-backend-plan.md), [benchmark protocol](docs/benchmark-protocol.md), [data file comparison](docs/data-comparison.md), [dataset report](docs/dataset-report.md), [tuning report](docs/tuning-report.md), screenshots |
+| `docs/` | [Model and backend plan](docs/model-and-backend-plan.md), [benchmark protocol](docs/benchmark-protocol.md), [data file comparison](docs/data-comparison.md), [dataset report](docs/dataset-report.md), [tuning report](docs/tuning-report.md), [2024 results](docs/scores-2024.md), screenshots |
 
 ## Not done
 
-- No prediction model in the app yet. Baselines are trained and tuned ([tuning report](docs/tuning-report.md)), but not yet scored on 2024, the test year in the [benchmark protocol](docs/benchmark-protocol.md).
+- No prediction model in the app yet. On 2024, the test year, the first-visit logistic regression met the [protocol](docs/benchmark-protocol.md)'s condition for going in, but it ranks pregnancies weakly (AUROC 0.60) and 52% more stillbirths occurred among Black women than it expected ([results](docs/scores-2024.md)).
 - No password reset in the app.
 - Android and web only are tested. The iOS, macOS, Windows and Linux folders are unbuilt.
 - Android release builds are signed with the debug key and use the placeholder ID `com.example.my_flutter_app`. Both must change before publishing to a store.

@@ -1,6 +1,6 @@
 # Scores on 2023: a rehearsal, not results
 
-Written by `research/score.py`. 2023 chose the settings and refitted the risks, so calibration is perfect by construction and the other figures may lean optimistic. 2024 has not been opened.
+Written by `research/score.py`. 2023 chose the settings and refitted the risks, so calibration is perfect by construction and the other figures may lean optimistic. The results are in [scores-2024.md](scores-2024.md).
 
 3,461,907 live births and 8,974 stillbirths (0.26%). A blank was filled in 22.5% of the stillbirths and 4.8% of the live births.
 
@@ -44,7 +44,7 @@ Stillbirths correctly flagged, less false alarms weighted by the threshold. A mo
 
 ### Subgroups
 
-Groups with fewer than 100 stillbirths are too small to judge. A blank is filled with a typical value, so no model can raise the risk of a record for having one.
+Groups with fewer than 100 stillbirths are too small to judge. A blank is filled with a value drawn at random from the training years, so no model can raise the risk of a record for having one.
 
 | By | Group | Stillbirths | M2 AUROC | M2 observed / expected | M4 AUROC | M4 observed / expected |
 |---|---|---|---|---|---|---|
@@ -71,7 +71,7 @@ Groups with fewer than 100 stillbirths are too small to judge. A blank is filled
 
 ### Sensitivity analyses
 
-Risks were refitted on all records, blanks included. Observed / expected under 1 on records with no blank means the risks run high for complete answers.
+Risks were refitted on all records, blanks included. Stillbirth records have more blanks than birth records, so leaving records with a blank out lowers the stillbirth rate. An observed / expected under 1 on the rest follows from that, and does not by itself show that the risks run high.
 
 | Scored on | Model | Stillbirths | AUROC | Calibration slope | Observed / expected |
 |---|---|---|---|---|---|
@@ -122,7 +122,7 @@ Stillbirths correctly flagged, less false alarms weighted by the threshold. A mo
 
 ### Subgroups
 
-Groups with fewer than 100 stillbirths are too small to judge. A blank is filled with a typical value, so no model can raise the risk of a record for having one.
+Groups with fewer than 100 stillbirths are too small to judge. A blank is filled with a value drawn at random from the training years, so no model can raise the risk of a record for having one.
 
 | By | Group | Stillbirths | M2 AUROC | M2 observed / expected | M4 AUROC | M4 observed / expected |
 |---|---|---|---|---|---|---|
@@ -149,7 +149,7 @@ Groups with fewer than 100 stillbirths are too small to judge. A blank is filled
 
 ### Sensitivity analyses
 
-Risks were refitted on all records, blanks included. Observed / expected under 1 on records with no blank means the risks run high for complete answers.
+Risks were refitted on all records, blanks included. Stillbirth records have more blanks than birth records, so leaving records with a blank out lowers the stillbirth rate. An observed / expected under 1 on the rest follows from that, and does not by itself show that the risks run high.
 
 | Scored on | Model | Stillbirths | AUROC | Calibration slope | Observed / expected |
 |---|---|---|---|---|---|

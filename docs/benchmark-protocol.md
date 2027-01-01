@@ -240,3 +240,12 @@ The files are public and de-identified, for statistical use only, with no attemp
 - The new level above is withdrawn. The app's model is M2 on task A from the first seed, as frozen in `research/frozen_models.json`, with the level of all 2023 records. The separate app file and its code are removed.
 - Reason: at a first visit every question gets an answer, and whether the record of that pregnancy will later have gaps is not yet known. The lower level would understate risk if blanks come mostly from how a death is reported, as seems likely: records missing the number of previous living children held 28.7 times the stillbirths M2 expected. The data cannot prove this.
 - 2024 reports M2's observed / expected on all records and on records with no blank, as before.
+
+1 January 2027, 2024 opened:
+
+- 2024 was scored once, with the models as they stood at commit a76a94e: [results](scores-2024.md).
+- The first two expectations held. M2 beats M1 by 0.040 (task A) and 0.045 (task B) in AUROC, and M4 beats M2 by 0.002 and 0.005. The mistake study, which the third concerns, has not been run.
+- M2 on task A meets the condition for going into the app: 0.040 over M1, calibration slope 0.98.
+- A separate row-by-row calculation reproduced the main figures for M1, M2 and M4, and M2's and M4's for Black women and for records with no blank.
+- After the run, wording in the report was corrected: it had said that observed / expected under 1 on records with no blank means the risks run high. No figure changed.
+- Anything changed from here on is changed after seeing 2024.
